@@ -1,6 +1,28 @@
 <div>
     @php($fmt = fn ($m) => \App\Support\Duration::fromMinutes((int) $m))
-    <div class="page-head"><div><h1>Your projects</h1><p>Review each month's timesheet, raise an objection on any line, and approve the month when it is right.</p></div></div>
+    <div class="page-head"><div><h1>Dashboard</h1><p>Your tasks, recent activity, and each project's timesheet for review and approval.</p></div></div>
+    <div class="grid grid-2" style="margin-bottom:16px">
+        <section class="card">
+            <div class="card-head"><div><h2>Tasks</h2><p>Your projects' work at a glance</p></div><a class="btn btn-sm btn-primary" href="{{ route('client.tasks') }}">Open tasks</a></div>
+            <div class="card-body" style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center">
+                <a href="{{ route('client.tasks', ['status' => 'open']) }}" style="text-decoration:none;color:inherit"><strong style="font-size:24px;display:block">{{ $taskCounts['open'] }}</strong><small class="muted">Open</small></a>
+                <a href="{{ route('client.tasks', ['status' => 'in_progress']) }}" style="text-decoration:none;color:inherit"><strong style="font-size:24px;display:block;color:var(--green)">{{ $taskCounts['in_progress'] }}</strong><small class="muted">In progress</small></a>
+                <a href="{{ route('client.tasks', ['due' => 'overdue']) }}" style="text-decoration:none;color:inherit"><strong style="font-size:24px;display:block;{{ $taskCounts['overdue'] ? 'color:var(--red)' : '' }}">{{ $taskCounts['overdue'] }}</strong><small class="muted">Overdue</small></a>
+                <a href="{{ route('client.tasks', ['status' => 'completed']) }}" style="text-decoration:none;color:inherit"><strong style="font-size:24px;display:block">{{ $taskCounts['done_week'] }}</strong><small class="muted">Done this week</small></a>
+            </div>
+        </section>
+        <section class="card">
+            <div class="card-head"><div><h2>Recent activity</h2><p>Last 14 days</p></div></div>
+            <div class="card-body">
+                @forelse($activity as $a)
+                    <div class="list-row"><span><a href="{{ route('client.tasks', ['task' => $a['task']?->id]) }}">{{ \Illuminate\Support\Str::limit($a['task']?->title, 40) }}</a><small class="muted" style="display:block">{{ $a['text'] }}</small></span><small class="muted nowrap">{{ $a['at']?->format('d M, h:i A') }}</small></div>
+                @empty
+                    <p class="small muted" style="margin:0">Nothing new in the last 14 days.</p>
+                @endforelse
+            </div>
+        </section>
+    </div>
+    <h2 style="margin:6px 0 10px">Timesheets</h2>
     <div class="grid grid-2">
         @forelse($projects as $row)
             @php($p = $row['project'])

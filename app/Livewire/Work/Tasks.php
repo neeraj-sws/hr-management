@@ -51,6 +51,10 @@ class Tasks extends Component
     public ?int $returnToId = null;
     #[Url(as: 'task')] public ?int $openId = null;
     public string $comment = '';
+    /** The new comment is shown to the client in the portal (otherwise internal). */
+    public bool $commentForClient = false;
+    public ?int $replyToId = null;
+    public string $replyBody = '';
     /** Documents chosen in the form (Excel, Word, PDF, images …). */
     public array $uploads = [];
     /** "To timesheet": the task, the day and the minutes to put on its project's timesheet. */
@@ -108,16 +112,42 @@ class Tasks extends Component
     public function open(int $id): void
     {
         $this->openId = $this->visibleTasks()->findOrFail($id)->id;
-        $this->comment = '';
+        $this->reset('comment', 'commentForClient', 'replyToId', 'replyBody');
         $this->resetValidation();
     }
 
     public function addComment(WorkService $work): void
     {
         $this->validate(['comment' => ['required', 'string', 'max:4000']], ['comment.required' => 'Write a comment first.']);
-        $work->addComment(Task::findOrFail($this->openId), $this->user(), $this->comment);
-        $this->comment = '';
-        $this->toast('Comment added.');
+        $work->addComment(Task::findOrFail($this->openId), $this->user(), $this->comment, $this->commentForClient);
+        $this->toast($this->commentForClient ? 'Comment added — the client can see it.' : 'Internal comment added.');
+        $this->reset('comment', 'commentForClient');
+    }
+
+    public function startReply(int $commentId): void
+    {
+        $this->replyToId = $commentId;
+        $this->replyBody = '';
+        $this->resetValidation();
+    }
+
+    /** A reply goes to the same audience as the comment it answers (client or internal). */
+    public function addReply(WorkService $work): void
+    {
+        $this->validate(['replyBody' => ['required', 'string', 'max:4000']], ['replyBody.required' => 'Write a reply first.']);
+        $parent = \App\Models\TaskComment::where('task_id', $this->openId)->findOrFail($this->replyToId);
+        $work->addComment(Task::findOrFail($this->openId), $this->user(), $this->replyBody, (bool) ($parent->visible_to_client ?? false), $parent->id);
+        $this->reset('replyToId', 'replyBody');
+        $this->toast('Reply added.');
+    }
+
+    /** Shows a task to the client in the portal, or hides it again (managers). */
+    public function toggleClient(int $id, \App\Services\ClientTaskService $clientTasks): void
+    {
+        abort_unless($this->canAssign() && ! $this->mine, 403);
+        $task = $this->visibleTasks()->with('project')->findOrFail($id);
+        $clientTasks->setVisible($task, ! $task->visible_to_client, $this->user());
+        $this->toast($task->visible_to_client ? 'Shown to the client in the portal.' : 'Hidden from the client.');
     }
 
     public function edit(int $id): void
@@ -299,7 +329,13 @@ class Tasks extends Component
         // Completion history: who created, assigned, started, completed or re-opened the task, and when.
         $history = $opened ? \App\Models\AuditLog::with('actor')->where('subject_type', Task::class)->where('subject_id', $opened->id)->where('action', 'like', 'task.%')->where('action', '!=', 'task.commented')->latest('id')->limit(50)->get() : collect();
         $parentChoices = $this->showForm ? $this->visibleTasks()->whereNull('parent_id')->where('status', '!=', 'completed')->when($this->editingId, fn ($q) => $q->whereKeyNot($this->editingId))->orderBy('title')->limit(200)->get(['id', 'title']) : collect();
+        $clientReady = \App\Services\ClientTaskService::ready();
+        $thread = ! $opened ? collect() : ($clientReady
+            ? \App\Models\TaskComment::with(['author', 'replies.author'])->where('task_id', $opened->id)->whereNull('parent_id')->latest('id')->get()
+            : $opened->comments);
         return $this->page('livewire.work.tasks', [
+            'clientReady' => $clientReady,
+            'thread' => $thread,
             'tasks' => $tasks,
             'work' => $work,
             'own' => $own,

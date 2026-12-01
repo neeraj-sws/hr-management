@@ -19,7 +19,8 @@
 <body>
     <header class="portal-top">
         <div><strong style="margin-right:22px">{{ $user->client?->name }} · Client portal</strong>
-            <a href="{{ route('client.dashboard') }}" @class(['on' => request()->routeIs('client.dashboard')])>Projects</a>
+            <a href="{{ route('client.dashboard') }}" @class(['on' => request()->routeIs('client.dashboard')])>Dashboard</a>
+            <a href="{{ route('client.tasks') }}" @class(['on' => request()->routeIs('client.tasks')])>Tasks</a>
             <a href="{{ route('client.timesheet') }}" @class(['on' => request()->routeIs('client.timesheet')])>Timesheet</a>
             <a href="{{ route('client.invoices') }}" @class(['on' => request()->routeIs('client.invoices')])>Invoices</a></div>
         <div class="who">{{ $user->name }} <form method="POST" action="{{ route('logout') }}" style="display:inline">@csrf <button type="submit">Log out</button></form></div>

@@ -9,8 +9,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Task extends Model
 {
     use Concerns\BelongsToEmployeeCompany;
-    protected $fillable = ['project_id', 'assignee_id', 'created_by', 'title', 'description', 'priority', 'status', 'estimated_hours', 'due_on', 'started_at', 'completed_at', 'server_version', 'work_date', 'parent_id', 'overdue_notified_at', 'progress'];
-    protected $casts = ['estimated_hours' => 'decimal:2', 'due_on' => 'date', 'started_at' => 'datetime', 'completed_at' => 'datetime', 'work_date' => 'date'];
+    protected $fillable = ['project_id', 'assignee_id', 'created_by', 'title', 'description', 'priority', 'status', 'estimated_hours', 'due_on', 'started_at', 'completed_at', 'server_version', 'work_date', 'parent_id', 'overdue_notified_at', 'progress', 'visible_to_client'];
+    protected $casts = ['estimated_hours' => 'decimal:2', 'due_on' => 'date', 'started_at' => 'datetime', 'completed_at' => 'datetime', 'work_date' => 'date', 'visible_to_client' => 'boolean'];
     public function project(): BelongsTo { return $this->belongsTo(Project::class); }
     public function assignee(): BelongsTo { return $this->belongsTo(AttendanceEmployee::class, 'assignee_id'); }
     public function timeEntries(): HasMany { return $this->hasMany(TaskTimeEntry::class); }

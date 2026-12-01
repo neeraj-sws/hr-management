@@ -1,0 +1,121 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AttendanceEmployee;
+use App\Models\BillingCustomer;
+use App\Models\Client;
+use App\Models\Project;
+use App\Models\Task;
+use App\Models\TaskComment;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/** Client portal tasks: shown tasks only, board / list, discussion with replies, internal comments stay internal. */
+class ClientTasksTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $admin;
+    private User $clientUser;
+    private Project $project;
+    private AttendanceEmployee $dev;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed();
+        Carbon::setTestNow('2026-12-01 12:00:00');
+        $this->admin = User::where('email', 'admin@example.com')->firstOrFail();
+        $devUser = User::factory()->create(['email' => 'dev@example.com']);
+        $devUser->assignRole('Employee');
+        $this->dev = AttendanceEmployee::create(['employee_code' => 'EMP-09', 'name' => 'Khushboo Verma', 'is_active' => true, 'user_id' => $devUser->id, 'joined_at' => '2026-01-01']);
+        $this->project = Project::create(['name' => 'Source India', 'status' => 'active']);
+        $customer = BillingCustomer::create(['name' => 'Source India Pvt Ltd', 'billing_state' => 'Delhi', 'is_active' => true]);
+        Livewire::actingAs($this->admin)->test(\App\Livewire\Work\Clients::class)
+            ->call('create')->set('name', 'Source India')->set('email', 'ops@sourceindia.test')->set('billingCustomerId', $customer->id)
+            ->set('projectIds', [(string) $this->project->id])->call('save')->assertHasNoErrors();
+        $client = Client::where('name', 'Source India')->firstOrFail();
+        Livewire::actingAs($this->admin)->test(\App\Livewire\Work\Clients::class)
+            ->call('openLogin', $client->id)->set('loginEmail', 'ops@sourceindia.test')->set('loginPassword', 'ClientPass123')->call('saveLogin')->assertHasNoErrors();
+        $this->clientUser = User::where('email', 'ops@sourceindia.test')->firstOrFail();
+        $this->project->refresh();
+    }
+
+    private function task(string $title, array $extra = []): Task
+    {
+        return Task::create(['title' => $title, 'assignee_id' => $this->dev->id, 'project_id' => $this->project->id, 'status' => 'todo', 'priority' => 'normal'] + $extra);
+    }
+
+    public function test_the_client_sees_only_tasks_the_manager_has_shown_on_board_and_list(): void
+    {
+        $shown = $this->task('Checkout page redesign', ['status' => 'in_progress', 'due_on' => '2026-11-25']);
+        $this->task('Internal refactor');
+        $otherProject = Project::create(['name' => 'Someone else', 'status' => 'active']);
+        Task::create(['title' => 'Other client work', 'assignee_id' => $this->dev->id, 'project_id' => $otherProject->id, 'status' => 'todo', 'priority' => 'normal', 'visible_to_client' => true]);
+
+        Livewire::actingAs($this->admin)->test(\App\Livewire\Work\Tasks::class)
+            ->call('toggleClient', $shown->id)->assertHasNoErrors();
+        $this->assertTrue($shown->fresh()->visible_to_client);
+
+        $this->actingAs($this->clientUser)->get(route('client.tasks'))->assertOk()
+            ->assertSee('Checkout page redesign')->assertDontSee('Internal refactor')->assertDontSee('Other client work')
+            ->assertSee('In progress')->assertSee('Due 25 Nov');
+        Livewire::actingAs($this->clientUser)->test(\App\Livewire\Client\Tasks::class)->set('view', 'list')->set('due', 'overdue')
+            ->assertSee('Checkout page redesign')->assertSee('6 days overdue');
+        $this->actingAs($this->clientUser)->get(route('client.dashboard'))->assertOk()->assertSee('Open tasks')->assertSee('Recent activity');
+    }
+
+    public function test_hidden_tasks_cannot_be_opened_by_the_client(): void
+    {
+        $hidden = $this->task('Internal refactor');
+        Livewire::actingAs($this->clientUser)->test(\App\Livewire\Client\Tasks::class)->call('open', $hidden->id)->assertNotFound();
+    }
+
+    public function test_client_and_team_discuss_a_task_and_internal_comments_stay_internal(): void
+    {
+        $task = $this->task('Checkout page redesign', ['visible_to_client' => true]);
+
+        Livewire::actingAs($this->clientUser)->test(\App\Livewire\Client\Tasks::class)
+            ->call('open', $task->id)->set('comment', 'Can the button be green?')->call('addComment')->assertHasNoErrors();
+        $question = TaskComment::where('body', 'Can the button be green?')->firstOrFail();
+        $this->assertTrue($question->visible_to_client);
+        $this->assertSame(1, $this->dev->user->notifications()->count(), 'the assignee is told about the client comment');
+
+        // The team: an internal note, then a reply to the client.
+        Livewire::actingAs($this->admin)->test(\App\Livewire\Work\Tasks::class)
+            ->call('open', $task->id)->set('comment', 'Check with design first')->call('addComment')->assertHasNoErrors()
+            ->call('startReply', $question->id)->set('replyBody', 'Yes, done by Friday.')->call('addReply')->assertHasNoErrors()
+            ->assertSee('Check with design first')->assertSee('Internal')->assertSee('Yes, done by Friday.');
+        $reply = TaskComment::where('body', 'Yes, done by Friday.')->firstOrFail();
+        $this->assertTrue($reply->visible_to_client);
+        $this->assertSame($question->id, $reply->parent_id);
+        $this->assertFalse(TaskComment::where('body', 'Check with design first')->firstOrFail()->visible_to_client);
+        $this->assertSame(1, $this->clientUser->notifications()->count(), 'the client is told about the reply only');
+
+        // A comment marked for the client.
+        Livewire::actingAs($this->admin)->test(\App\Livewire\Work\Tasks::class)
+            ->call('open', $task->id)->set('comment', 'Preview is live')->set('commentForClient', true)->call('addComment')->assertHasNoErrors();
+
+        Livewire::actingAs($this->clientUser)->test(\App\Livewire\Client\Tasks::class)->call('open', $task->id)
+            ->assertSee('Can the button be green?')->assertSee('Yes, done by Friday.')->assertSee('Preview is live')
+            ->assertDontSee('Check with design first')
+            ->call('startReply', $question->id)->set('reply', 'Great, thanks')->call('addReply')->assertHasNoErrors()
+            ->assertSee('Great, thanks');
+    }
+
+    public function test_the_client_cannot_comment_on_or_download_from_a_hidden_task(): void
+    {
+        $hidden = $this->task('Internal refactor');
+        $this->expectException(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
+        app(\App\Services\ClientTaskService::class)->clientComment($hidden, $this->clientUser, 'hello');
+    }
+
+    public function test_staff_cannot_open_the_client_tasks_page(): void
+    {
+        $this->actingAs($this->admin)->get(route('client.tasks'))->assertForbidden();
+    }
+}

@@ -55,6 +55,8 @@ Route::middleware(['auth', 'account.active'])->group(function () {
     // Client portal (client logins only — see ClientPortalOnly)
     Route::prefix('client')->name('client.')->group(function () {
         Route::get('/', Livewire\Client\Dashboard::class)->name('dashboard');
+        Route::get('/tasks', Livewire\Client\Tasks::class)->name('tasks');
+        Route::get('/task-files/{attachment}', [\App\Http\Controllers\TaskFileController::class, 'client'])->name('task-file');
         Route::get('/timesheet', Livewire\Client\Timesheet::class)->name('timesheet');
         Route::get('/invoices', Livewire\Client\Invoices::class)->name('invoices');
         Route::get('/invoices/{invoice}', [\App\Http\Controllers\BillingPrintController::class, 'clientInvoice'])->name('invoices.print');

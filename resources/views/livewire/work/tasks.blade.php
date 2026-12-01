@@ -35,7 +35,7 @@
             @forelse($tasks as $task)
                 @php($logged = $work->loggedSeconds($task))
                 <tr wire:key="t-{{ $task->id }}">
-                    <td><button type="button" class="linklike" wire:click="open({{ $task->id }})"><strong>@if($task->parent)<span class="muted">{{ \Illuminate\Support\Str::limit($task->parent->title, 25) }} › </span>@endif{{ $task->title }}</strong></button><small>{{ $task->project?->name ?? 'No project' }}@if($task->subtasks_count) · {{ $task->subtasks_done_count }}/{{ $task->subtasks_count }} subtasks @endif @if($task->comments_count) · 💬 {{ $task->comments_count }}@endif @if($task->work_date) · for {{ $task->work_date->format('d M') }}@endif</small>@if($task->creator && $task->created_by !== $task->assignee?->user_id)<small>Assigned by {{ $task->creator->name }}</small>@endif</td>
+                    <td><button type="button" class="linklike" wire:click="open({{ $task->id }})"><strong>@if($task->parent)<span class="muted">{{ \Illuminate\Support\Str::limit($task->parent->title, 25) }} › </span>@endif{{ $task->title }}</strong></button><small>{{ $task->project?->name ?? 'No project' }}@if($task->subtasks_count) · {{ $task->subtasks_done_count }}/{{ $task->subtasks_count }} subtasks @endif @if($task->comments_count) · 💬 {{ $task->comments_count }}@endif @if($task->work_date) · for {{ $task->work_date->format('d M') }}@endif</small>@if($clientReady && $task->project?->client_id)<small>@if($task->visible_to_client)<span style="color:var(--green)">● Client can see</span>@else<span class="muted">○ Hidden from client</span>@endif</small>@endif@if($task->creator && $task->created_by !== $task->assignee?->user_id)<small>Assigned by {{ $task->creator->name }}</small>@endif</td>
                     @unless($mine)<td>{{ $task->assignee?->name }}</td>@endunless
                     <td><x-badge :status="$task->priority" /></td>
                     <td class="nowrap">@if($task->due_on){{ $task->due_on->format('d M Y') }}@if($task->isOverdue())<small style="color:var(--red)">{{ $task->due_on->diffInDays(today()) }} days overdue</small>@elseif($task->wasCompletedLate())<small style="color:var(--amber)">completed late</small>@endif @else — @endif
@@ -56,6 +56,7 @@
                         @endif
                         <button class="btn btn-sm" wire:click="open({{ $task->id }})">Open</button>
                         @if(($canAssign && !$mine) || ($canAddOwn && $task->created_by === auth()->id()))<button class="btn btn-sm" wire:click="edit({{ $task->id }})">Edit</button>@endif
+                        @if($clientReady && $canAssign && ! $mine && $task->project?->client_id)<button class="btn btn-sm" wire:click="toggleClient({{ $task->id }})" title="Client portal">{{ $task->visible_to_client ? 'Hide from client' : 'Show to client' }}</button>@endif
                         @if($canAssign && ! $mine && $task->project_id)<button class="btn btn-sm" wire:click="openToTimesheet({{ $task->id }})" title="Put this task on the project's timesheet">To timesheet</button>@endif
                     </div></td>
                 </tr>
@@ -142,11 +143,29 @@
                     </div>
                 @endif
                 <div class="task-view-section">
-                    <h3>Comments @if($opened->comments->isNotEmpty())<span class="muted">· {{ $opened->comments->count() }}</span>@endif</h3>
-                    @foreach($opened->comments as $c)
-                        <div class="comment"><div><strong>{{ $c->author?->name ?? 'Former user' }}</strong> <small class="muted">{{ $c->created_at->format('d M, h:i A') }}</small></div><div style="white-space:pre-line">{{ $c->body }}</div></div>
+                    @php($forClientOk = $clientReady && $opened->project?->client_id)
+                    <h3>Comments @if($thread->isNotEmpty())<span class="muted">· {{ $thread->count() + $thread->sum(fn ($c) => $c->relationLoaded('replies') ? $c->replies->count() : 0) }}</span>@endif
+                        @if($forClientOk)<span class="small" style="font-weight:normal;margin-left:8px">@if($opened->visible_to_client)<span style="color:var(--green)">● Client can see this task</span>@else<span class="muted">○ Hidden from client</span>@endif @if($canAssign && ! $mine)<button type="button" class="linklike" wire:click="toggleClient({{ $opened->id }})">{{ $opened->visible_to_client ? 'Hide' : 'Show to client' }}</button>@endif</span>@endif</h3>
+                    @foreach($thread as $c)
+                        <div wire:key="tc-{{ $c->id }}">
+                            <div class="comment" @if($c->author?->client_id) style="background:#eef4ff" @endif><div><strong>{{ $c->author?->name ?? 'Former user' }}</strong>@if($c->author?->client_id) <x-badge tone="blue">Client</x-badge>@elseif($clientReady && $c->visible_to_client) <x-badge tone="green">Client can see</x-badge>@elseif($forClientOk) <x-badge tone="gray">Internal</x-badge>@endif <small class="muted">{{ $c->created_at->format('d M, h:i A') }}</small></div><div style="white-space:pre-line">{{ $c->body }}</div>
+                                @if($clientReady && $replyToId !== $c->id)<button type="button" class="linklike small" wire:click="startReply({{ $c->id }})">Reply</button>@endif</div>
+                            @if($clientReady)
+                                <div style="margin-left:22px;border-left:2px solid var(--line);padding-left:10px">
+                                    @foreach($c->replies as $r)
+                                        <div class="comment" wire:key="tr-{{ $r->id }}" @if($r->author?->client_id) style="background:#eef4ff" @endif><div><strong>{{ $r->author?->name ?? 'Former user' }}</strong>@if($r->author?->client_id) <x-badge tone="blue">Client</x-badge>@endif <small class="muted">{{ $r->created_at->format('d M, h:i A') }}</small></div><div style="white-space:pre-line">{{ $r->body }}</div></div>
+                                    @endforeach
+                                    @if($replyToId === $c->id)
+                                        <form wire:submit="addReply"><x-field label="Reply{{ $c->visible_to_client ? ' (the client will see it)' : ' (internal)' }}" name="replyBody"><textarea wire:model="replyBody" rows="2"></textarea></x-field>
+                                            <div class="form-actions"><button type="button" class="btn btn-sm" wire:click="$set('replyToId', null)">Cancel</button><button class="btn btn-primary btn-sm" wire:loading.attr="disabled">Reply</button></div></form>
+                                    @endif
+                                </div>
+                            @endif
+                        </div>
                     @endforeach
-                    <form wire:submit="addComment" class="mt"><x-field label="Add a comment" name="comment"><textarea wire:model="comment" rows="2" placeholder="Question, update or blocker"></textarea></x-field><div class="form-actions"><button class="btn btn-primary btn-sm" wire:loading.attr="disabled">Post</button></div></form>
+                    <form wire:submit="addComment" class="mt"><x-field label="Add a comment" name="comment"><textarea wire:model="comment" rows="2" placeholder="Question, update or blocker"></textarea></x-field>
+                        @if($forClientOk)<label class="check small"><input type="checkbox" wire:model="commentForClient"> The client can see this comment (in the client portal)@unless($opened->visible_to_client) — the task itself is still hidden from the client @endunless</label>@endif
+                        <div class="form-actions"><button class="btn btn-primary btn-sm" wire:loading.attr="disabled">Post</button></div></form>
                 </div>
             </div>
             <div class="modal-foot">

@@ -143,13 +143,13 @@ class WorkService
         return $own && $assignee && $assignee->manager_id === $own->id;
     }
 
-    public function addComment(Task $task, User $author, string $body): \App\Models\TaskComment
+    /** A staff comment (or a reply to one). $forClient: the client sees it in the portal; otherwise it is internal. */
+    public function addComment(Task $task, User $author, string $body, bool $forClient = false, ?int $parentId = null): \App\Models\TaskComment
     {
         if (! $this->canSeeTask($author, $task)) abort(403);
         $body = trim($body);
         if ($body === '') throw ValidationException::withMessages(['comment' => 'Write a comment.']);
-        $comment = $task->comments()->create(['user_id' => $author->id, 'body' => $body]);
-        $this->audit->record('task.commented', $task, ['comment_id' => $comment->id]);
+        $comment = app(ClientTaskService::class)->staffComment($task, $author, $body, $forClient, $parentId);
         Notifier::send([$task->assignee?->user, User::find($task->created_by), $task->assignee?->manager?->user], 'TaskComment', $task->id, "{$author->name} commented on \"{$task->title}\": ".\Illuminate\Support\Str::limit($body, 80), route('work.my-tasks', ['task' => $task->id], false), $author->id);
 
         return $comment;
