@@ -119,6 +119,36 @@ class WorkService
     }
 
     /**
+     * Moves a task to another status (board drag and drop). Completing stops running timers and tells the assigner;
+     * leaving Completed clears the completion time. Kept in the task history.
+     */
+    public function changeStatus(Task $task, string $status, User $actor): Task
+    {
+        if (! in_array($status, self::STATUSES, true)) throw ValidationException::withMessages(['status' => 'Unknown status.']);
+        $from = $task->status;
+        if ($from === $status) return $task;
+
+        $task = DB::transaction(function () use ($task, $status, $from) {
+            $data = ['status' => $status];
+            if ($status === 'completed') {
+                TaskTimeEntry::where('task_id', $task->id)->where('status', 'running')->get()
+                    ->each(fn ($entry) => app(HrWorkflowService::class)->stopTaskTimer($entry->employee, $entry));
+                $data['completed_at'] = now();
+            } elseif ($from === 'completed') {
+                $data['completed_at'] = null;
+            }
+            $task->refresh()->update($data);
+            $task->increment('server_version');
+            $this->audit->record($status === 'completed' ? 'task.completed' : ($from === 'completed' ? 'task.reopened' : 'task.status_changed'), $task, ['from' => $from, 'to' => $status]);
+
+            return $task->fresh();
+        });
+        if ($status === 'completed') $this->taskCompleted($task, $actor);
+
+        return $task;
+    }
+
+    /**
      * Tells the person who assigned a task (and the assignee's manager, if
      * different) that it is done. The completion itself is kept in the audit
      * log, which the task's History shows.

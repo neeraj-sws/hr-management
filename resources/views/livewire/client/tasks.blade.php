@@ -211,29 +211,8 @@
                     </div>
                 @endif
 
-                <div class="task-view-section ct-thread">
-                    <h3>Discussion @if($thread->isNotEmpty())<span class="muted">· {{ $thread->count() + $thread->sum(fn ($c) => $c->replies->count()) }}</span>@endif</h3>
-                    @forelse($thread as $c)
-                        <div wire:key="c-{{ $c->id }}">
-                            <div @class(['comment', 'client' => $c->byClient()])>
-                                <div><strong>{{ $c->author?->name ?? 'Former user' }}</strong>@if($c->byClient())<span class="ct-who">You / your team</span>@else<span class="ct-who" style="background:#16a34a">Team</span>@endif <small class="muted">{{ $c->created_at->format('d M, h:i A') }}</small></div>
-                                <div style="white-space:pre-line">{{ $c->body }}</div>
-                                @if($replyTo !== $c->id)<button type="button" class="linklike small" wire:click="startReply({{ $c->id }})">Reply</button>@endif
-                            </div>
-                            <div class="replies">
-                                @foreach($c->replies as $r)
-                                    <div @class(['comment', 'client' => $r->byClient()]) wire:key="r-{{ $r->id }}"><div><strong>{{ $r->author?->name ?? 'Former user' }}</strong>@if($r->byClient())<span class="ct-who">You / your team</span>@else<span class="ct-who" style="background:#16a34a">Team</span>@endif <small class="muted">{{ $r->created_at->format('d M, h:i A') }}</small></div><div style="white-space:pre-line">{{ $r->body }}</div></div>
-                                @endforeach
-                                @if($replyTo === $c->id)
-                                    <form wire:submit="addReply"><x-field label="Your reply" name="reply"><textarea wire:model="reply" rows="2" autofocus></textarea></x-field>
-                                        <div class="form-actions"><button type="button" class="btn btn-sm" wire:click="$set('replyTo', null)">Cancel</button><button class="btn btn-primary btn-sm" wire:loading.attr="disabled">Reply</button></div></form>
-                                @endif
-                            </div>
-                        </div>
-                    @empty
-                        <p class="small muted">No comments yet. Ask a question or share feedback below — the team is told right away.</p>
-                    @endforelse
-                    <form wire:submit="addComment" class="mt"><x-field label="Add a comment" name="comment"><textarea wire:model="comment" rows="3" placeholder="Question, feedback or a change you need"></textarea></x-field><div class="form-actions"><button class="btn btn-primary btn-sm" wire:loading.attr="disabled">Post comment</button></div></form>
+                <div class="task-view-section">
+                    @include('partials.task-thread', ['mode' => 'client'])
                 </div>
 
                 <div class="task-view-section">

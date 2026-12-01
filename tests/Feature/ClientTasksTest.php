@@ -107,6 +107,49 @@ class ClientTasksTest extends TestCase
             ->set('status', 'on_hold')->assertSee('Internal refactor')->assertDontSee('Checkout page redesign');
     }
 
+    public function test_a_card_dragged_to_another_column_changes_the_status(): void
+    {
+        $task = $this->task('Checkout page redesign', ['status' => 'todo']);
+        $c = Livewire::actingAs($this->admin)->test(\App\Livewire\Work\Tasks::class)->set('layout', 'board');
+        $c->call('moveTask', (string) $task->id, 0, 'in_progress');
+        $this->assertSame('in_progress', $task->fresh()->status);
+        $c->call('moveTask', (string) $task->id, 0, 'completed');
+        $this->assertSame('completed', $task->fresh()->status);
+        $this->assertNotNull($task->fresh()->completed_at);
+        $c->call('moveTask', (string) $task->id, 0, 'on_hold');
+        $this->assertSame('on_hold', $task->fresh()->status);
+        $this->assertNull($task->fresh()->completed_at);
+        $this->assertTrue(\App\Models\AuditLog::where('subject_id', $task->id)->where('action', 'task.reopened')->exists());
+
+        // An employee cannot move someone else's task.
+        $other = User::factory()->create();
+        $other->assignRole('Employee');
+        AttendanceEmployee::create(['employee_code' => 'EMP-10', 'name' => 'Other Person', 'is_active' => true, 'user_id' => $other->id, 'joined_at' => '2026-01-01']);
+        Livewire::actingAs($other)->test(\App\Livewire\Work\Tasks::class, ['mine' => true])->call('moveTask', (string) $task->id, 0, 'todo')->assertNotFound();
+        $this->assertSame('on_hold', $task->fresh()->status);
+    }
+
+    public function test_people_edit_and_delete_only_their_own_comments(): void
+    {
+        $task = $this->task('Checkout page redesign', ['visible_to_client' => true]);
+        $c = Livewire::actingAs($this->clientUser)->test(\App\Livewire\Client\Tasks::class)->call('open', $task->id)
+            ->set('comment', 'Make it green')->call('addComment');
+        $mine = TaskComment::where('body', 'Make it green')->firstOrFail();
+        Carbon::setTestNow('2026-12-01 12:05:00');
+        $c->call('startEdit', $mine->id)->set('editBody', 'Make it dark green')->call('saveEdit')->assertHasNoErrors()->assertSee('Make it dark green')->assertSee('edited');
+
+        Livewire::actingAs($this->admin)->test(\App\Livewire\Work\Tasks::class)->call('open', $task->id)
+            ->call('startReply', $mine->id)->set('reply', 'Sure')->call('addReply')
+            ->call('startEdit', $mine->id)->assertNotFound();
+        $reply = TaskComment::where('body', 'Sure')->firstOrFail();
+
+        Livewire::actingAs($this->clientUser)->test(\App\Livewire\Client\Tasks::class)->call('open', $task->id)
+            ->call('deleteComment', $reply->id)->assertNotFound();
+        Livewire::actingAs($this->clientUser)->test(\App\Livewire\Client\Tasks::class)->call('open', $task->id)
+            ->call('deleteComment', $mine->id)->assertDontSee('Make it dark green')->assertDontSee('Sure');
+        $this->assertSame(0, TaskComment::where('task_id', $task->id)->count(), 'the reply goes with the comment');
+    }
+
     public function test_hidden_tasks_cannot_be_opened_by_the_client(): void
     {
         $hidden = $this->task('Internal refactor');
@@ -126,7 +169,7 @@ class ClientTasksTest extends TestCase
         // The team: an internal note, then a reply to the client.
         Livewire::actingAs($this->admin)->test(\App\Livewire\Work\Tasks::class)
             ->call('open', $task->id)->set('comment', 'Check with design first')->call('addComment')->assertHasNoErrors()
-            ->call('startReply', $question->id)->set('replyBody', 'Yes, done by Friday.')->call('addReply')->assertHasNoErrors()
+            ->call('startReply', $question->id)->set('reply', 'Yes, done by Friday.')->call('addReply')->assertHasNoErrors()
             ->assertSee('Check with design first')->assertSee('Internal')->assertSee('Yes, done by Friday.');
         $reply = TaskComment::where('body', 'Yes, done by Friday.')->firstOrFail();
         $this->assertTrue($reply->visible_to_client);

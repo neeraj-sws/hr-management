@@ -55,8 +55,10 @@ class Tasks extends Component
     public string $comment = '';
     /** The new comment is shown to the client in the portal (otherwise internal). */
     public bool $commentForClient = false;
-    public ?int $replyToId = null;
-    public string $replyBody = '';
+    public ?int $replyTo = null;
+    public string $reply = '';
+    public ?int $editingComment = null;
+    public string $editBody = '';
     /** Documents chosen in the form (Excel, Word, PDF, images …). */
     public array $uploads = [];
     /** "To timesheet": the task, the day and the minutes to put on its project's timesheet. */
@@ -114,7 +116,7 @@ class Tasks extends Component
     public function open(int $id): void
     {
         $this->openId = $this->visibleTasks()->findOrFail($id)->id;
-        $this->reset('comment', 'commentForClient', 'replyToId', 'replyBody');
+        $this->reset('comment', 'commentForClient', 'replyTo', 'reply', 'editingComment', 'editBody');
         $this->resetValidation();
     }
 
@@ -128,19 +130,60 @@ class Tasks extends Component
 
     public function startReply(int $commentId): void
     {
-        $this->replyToId = $commentId;
-        $this->replyBody = '';
+        $this->replyTo = $commentId;
+        $this->reply = '';
         $this->resetValidation();
     }
 
     /** A reply goes to the same audience as the comment it answers (client or internal). */
     public function addReply(WorkService $work): void
     {
-        $this->validate(['replyBody' => ['required', 'string', 'max:4000']], ['replyBody.required' => 'Write a reply first.']);
-        $parent = \App\Models\TaskComment::where('task_id', $this->openId)->findOrFail($this->replyToId);
-        $work->addComment(Task::findOrFail($this->openId), $this->user(), $this->replyBody, (bool) ($parent->visible_to_client ?? false), $parent->id);
-        $this->reset('replyToId', 'replyBody');
+        $this->validate(['reply' => ['required', 'string', 'max:4000']], ['reply.required' => 'Write a reply first.']);
+        $parent = \App\Models\TaskComment::where('task_id', $this->openId)->findOrFail($this->replyTo);
+        $work->addComment(Task::findOrFail($this->openId), $this->user(), $this->reply, (bool) ($parent->visible_to_client ?? false), $parent->id);
+        $this->reset('replyTo', 'reply');
         $this->toast('Reply added.');
+    }
+
+    /** Own comments only, on a task this person can see. */
+    private function ownComment(int $id): \App\Models\TaskComment
+    {
+        $task = $this->visibleTasks()->findOrFail((int) $this->openId);
+
+        return \App\Models\TaskComment::where('task_id', $task->id)->where('user_id', auth()->id())->findOrFail($id);
+    }
+
+    public function startEdit(int $id): void
+    {
+        $this->editBody = $this->ownComment($id)->body;
+        $this->editingComment = $id;
+        $this->resetValidation();
+    }
+
+    public function saveEdit(\App\Services\ClientTaskService $clientTasks): void
+    {
+        $clientTasks->editComment($this->ownComment((int) $this->editingComment), $this->user(), $this->editBody);
+        $this->reset('editingComment', 'editBody');
+        $this->toast('Comment updated.');
+    }
+
+    public function deleteComment(int $id, \App\Services\ClientTaskService $clientTasks): void
+    {
+        $clientTasks->deleteComment($this->ownComment($id), $this->user());
+        $this->toast('Comment deleted.');
+    }
+
+    /** Board drag and drop: the card was dropped in another status column. */
+    public function moveTask(int|string $id, int $position = 0, ?string $status = null): void
+    {
+        if ($status === null) return;
+        $task = $this->visibleTasks()->findOrFail((int) $id);
+        $own = $this->ownEmployee();
+        abort_unless($this->canAssign() || ($own && $task->assignee_id === $own->id), 403);
+        if ($task->status === $status) return;
+        app(WorkService::class)->changeStatus($task, $status, $this->user());
+        $labels = ['todo' => 'To do', 'in_progress' => 'In progress', 'on_hold' => 'On hold', 'completed' => 'Completed'];
+        $this->toast('"'.\Illuminate\Support\Str::limit($task->title, 40).'" moved to '.($labels[$status] ?? $status).'.');
     }
 
     /** Shows a task to the client in the portal, or hides it again (managers). */
@@ -333,8 +376,8 @@ class Tasks extends Component
         $parentChoices = $this->showForm ? $this->visibleTasks()->whereNull('parent_id')->where('status', '!=', 'completed')->when($this->editingId, fn ($q) => $q->whereKeyNot($this->editingId))->orderBy('title')->limit(200)->get(['id', 'title']) : collect();
         $clientReady = \App\Services\ClientTaskService::ready();
         $thread = ! $opened ? collect() : ($clientReady
-            ? \App\Models\TaskComment::with(['author', 'replies.author'])->where('task_id', $opened->id)->whereNull('parent_id')->latest('id')->get()
-            : $opened->comments);
+            ? \App\Models\TaskComment::with(['author', 'replies.author'])->where('task_id', $opened->id)->whereNull('parent_id')->oldest('id')->get()
+            : $opened->comments->sortBy('id')->values());
         return $this->page('livewire.work.tasks', [
             'clientReady' => $clientReady,
             'thread' => $thread,

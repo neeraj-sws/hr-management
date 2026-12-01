@@ -23,6 +23,10 @@
         .tk-meta{display:flex;align-items:center;gap:10px;white-space:nowrap}.tk-meta span{display:inline-flex;align-items:center;gap:3px}
         .tk-late{color:var(--red);font-weight:600}
         .tk-act{display:flex;gap:6px;padding:0 14px 12px}
+        .tk-list{min-height:70px}
+        .tk-drag{cursor:grab}.tk-drag:active{cursor:grabbing}
+        .tk-list .sortable-ghost{opacity:.45;border:2px dashed var(--blue)}
+        .tk-list .sortable-chosen{box-shadow:0 10px 24px rgba(16,30,54,.16)}
         .tk-empty{font-size:12.5px;color:var(--faint);text-align:center;padding:16px 6px}
         @media (max-width:900px){.tk-board{grid-template-columns:repeat(4,78vw)}}
     </style>
@@ -68,10 +72,12 @@
                 @php($col = $tasks->where('status', $key))
                 <div class="tk-col">
                     <div class="tk-colh"><span class="tk-ring" style="color:{{ $colColor[$key] }}"></span>{{ $label }}<span class="tk-num">{{ $col->count() }}</span></div>
+                    <div class="tk-list" wire:sort="moveTask" wire:sort:group="tasks" wire:sort:group-id="{{ $key }}">
                     @forelse($col as $task)
                         @php($logged = $work->loggedSeconds($task))
                         @php($pct = $task->progressPercent($logged))
-                        <div class="tk-card" wire:key="kb-{{ $task->id }}">
+                        @php($canMove = $canAssign || ($own && $task->assignee_id === $own->id))
+                        <div @class(['tk-card', 'tk-drag' => $canMove]) wire:key="kb-{{ $task->id }}" @if($canMove) wire:sort:item="{{ $task->id }}" @else wire:sort:ignore @endif>
                             <button type="button" class="tk-open" wire:click="open({{ $task->id }})">
                                 <div class="tk-tags">@if($task->project)<span class="tk-tag proj">{{ \Illuminate\Support\Str::limit($task->project->name, 22) }}</span>@endif<span class="tk-tag p-{{ $task->priority }}"><i></i>{{ ucfirst((string) $task->priority) }}</span>@if($clientReady && $task->project?->client_id)<span class="tk-tag" style="{{ $task->visible_to_client ? 'background:var(--green-soft);color:var(--green)' : 'background:var(--line-2);color:var(--muted)' }}" title="Client portal">{{ $task->visible_to_client ? 'Client can see' : 'Hidden from client' }}</span>@endif</div>
                                 <h5>@if($task->parent)<span class="muted">{{ \Illuminate\Support\Str::limit($task->parent->title, 20) }} › </span>@endif{{ $task->title }}</h5>
@@ -90,11 +96,13 @@
                             @endif
                         </div>
                     @empty
-                        <div class="tk-empty">No tasks here</div>
+                        <div class="tk-empty" wire:sort:ignore>Drop a task here</div>
                     @endforelse
+                    </div>
                 </div>
             @endforeach
         </div>
+        <p class="small muted" style="margin:10px 2px 0">Drag a card to another column to change its status.</p>
         @if($tasks->count() >= 400)<p class="small muted" style="margin:10px 2px 0">Showing the first 400 tasks. Use the filters to narrow down.</p>@endif
         @else
         <div class="table-wrap"><table class="table">
@@ -212,29 +220,7 @@
                     </div>
                 @endif
                 <div class="task-view-section">
-                    @php($forClientOk = $clientReady && $opened->project?->client_id)
-                    <h3>Comments @if($thread->isNotEmpty())<span class="muted">· {{ $thread->count() + $thread->sum(fn ($c) => $c->relationLoaded('replies') ? $c->replies->count() : 0) }}</span>@endif
-                        @if($forClientOk)<span class="small" style="font-weight:normal;margin-left:8px">@if($opened->visible_to_client)<span style="color:var(--green)">● Client can see this task</span>@else<span class="muted">○ Hidden from client</span>@endif @if($canAssign && ! $mine)<button type="button" class="linklike" wire:click="toggleClient({{ $opened->id }})">{{ $opened->visible_to_client ? 'Hide' : 'Show to client' }}</button>@endif</span>@endif</h3>
-                    @foreach($thread as $c)
-                        <div wire:key="tc-{{ $c->id }}">
-                            <div class="comment" @if($c->author?->client_id) style="background:#eef4ff" @endif><div><strong>{{ $c->author?->name ?? 'Former user' }}</strong>@if($c->author?->client_id) <x-badge tone="blue">Client</x-badge>@elseif($clientReady && $c->visible_to_client) <x-badge tone="green">Client can see</x-badge>@elseif($forClientOk) <x-badge tone="gray">Internal</x-badge>@endif <small class="muted">{{ $c->created_at->format('d M, h:i A') }}</small></div><div style="white-space:pre-line">{{ $c->body }}</div>
-                                @if($clientReady && $replyToId !== $c->id)<button type="button" class="linklike small" wire:click="startReply({{ $c->id }})">Reply</button>@endif</div>
-                            @if($clientReady)
-                                <div style="margin-left:22px;border-left:2px solid var(--line);padding-left:10px">
-                                    @foreach($c->replies as $r)
-                                        <div class="comment" wire:key="tr-{{ $r->id }}" @if($r->author?->client_id) style="background:#eef4ff" @endif><div><strong>{{ $r->author?->name ?? 'Former user' }}</strong>@if($r->author?->client_id) <x-badge tone="blue">Client</x-badge>@endif <small class="muted">{{ $r->created_at->format('d M, h:i A') }}</small></div><div style="white-space:pre-line">{{ $r->body }}</div></div>
-                                    @endforeach
-                                    @if($replyToId === $c->id)
-                                        <form wire:submit="addReply"><x-field label="Reply{{ $c->visible_to_client ? ' (the client will see it)' : ' (internal)' }}" name="replyBody"><textarea wire:model="replyBody" rows="2"></textarea></x-field>
-                                            <div class="form-actions"><button type="button" class="btn btn-sm" wire:click="$set('replyToId', null)">Cancel</button><button class="btn btn-primary btn-sm" wire:loading.attr="disabled">Reply</button></div></form>
-                                    @endif
-                                </div>
-                            @endif
-                        </div>
-                    @endforeach
-                    <form wire:submit="addComment" class="mt"><x-field label="Add a comment" name="comment"><textarea wire:model="comment" rows="2" placeholder="Question, update or blocker"></textarea></x-field>
-                        @if($forClientOk)<label class="check small"><input type="checkbox" wire:model="commentForClient"> The client can see this comment (in the client portal)@unless($opened->visible_to_client) — the task itself is still hidden from the client @endunless</label>@endif
-                        <div class="form-actions"><button class="btn btn-primary btn-sm" wire:loading.attr="disabled">Post</button></div></form>
+                    @include('partials.task-thread', ['mode' => 'staff', 'forClientOk' => $clientReady && $opened->project?->client_id, 'canManageClient' => $canAssign && ! $mine])
                 </div>
             </div>
             <div class="modal-foot">

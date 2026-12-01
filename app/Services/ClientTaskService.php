@@ -96,6 +96,29 @@ class ClientTaskService
         return $comment;
     }
 
+    /** The author changes the text of their own comment. */
+    public function editComment(TaskComment $comment, User $actor, string $body): TaskComment
+    {
+        if ($comment->user_id !== $actor->id) abort(403);
+        $body = trim($body);
+        if ($body === '') throw ValidationException::withMessages(['editBody' => 'A comment cannot be empty.']);
+        if (mb_strlen($body) > 4000) throw ValidationException::withMessages(['editBody' => 'A comment can be up to 4000 characters.']);
+        $comment->update(['body' => $body]);
+        $this->audit->record('task.comment_edited', $comment->task, ['comment_id' => $comment->id]);
+
+        return $comment;
+    }
+
+    /** The author deletes their own comment (a comment's replies go with it). */
+    public function deleteComment(TaskComment $comment, User $actor): void
+    {
+        if ($comment->user_id !== $actor->id) abort(403);
+        $task = $comment->task;
+        if (self::ready()) TaskComment::where('parent_id', $comment->id)->delete();
+        $comment->delete();
+        $this->audit->record('task.comment_deleted', $task, ['comment_id' => $comment->id]);
+    }
+
     private function store(Task $task, User $author, string $body, bool $forClient, ?TaskComment $parent): TaskComment
     {
         $body = trim($body);

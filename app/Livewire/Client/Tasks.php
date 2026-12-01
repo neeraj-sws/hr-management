@@ -32,6 +32,8 @@ class Tasks extends Component
     public string $comment = '';
     public ?int $replyTo = null;
     public string $reply = '';
+    public ?int $editingComment = null;
+    public string $editBody = '';
 
     public function mount(): void
     {
@@ -48,13 +50,41 @@ class Tasks extends Component
     public function open(int $id, ClientTaskService $tasks): void
     {
         $this->openId = $tasks->findFor(auth()->user(), $id)->id;
-        $this->reset('comment', 'replyTo', 'reply');
+        $this->reset('comment', 'replyTo', 'reply', 'editingComment', 'editBody');
         $this->resetValidation();
     }
 
     public function close(): void
     {
-        $this->reset('openId', 'comment', 'replyTo', 'reply');
+        $this->reset('openId', 'comment', 'replyTo', 'reply', 'editingComment', 'editBody');
+    }
+
+    /** Own comments only, on a task the client can see. */
+    private function ownComment(int $id, ClientTaskService $tasks): \App\Models\TaskComment
+    {
+        $task = $tasks->findFor(auth()->user(), (int) $this->openId);
+
+        return \App\Models\TaskComment::where('task_id', $task->id)->where('user_id', auth()->id())->findOrFail($id);
+    }
+
+    public function startEdit(int $id, ClientTaskService $tasks): void
+    {
+        $this->editBody = $this->ownComment($id, $tasks)->body;
+        $this->editingComment = $id;
+        $this->resetValidation();
+    }
+
+    public function saveEdit(ClientTaskService $tasks): void
+    {
+        $tasks->editComment($this->ownComment((int) $this->editingComment, $tasks), auth()->user(), $this->editBody);
+        $this->reset('editingComment', 'editBody');
+        $this->dispatch('toast', message: 'Comment updated.', type: 'success');
+    }
+
+    public function deleteComment(int $id, ClientTaskService $tasks): void
+    {
+        $tasks->deleteComment($this->ownComment($id, $tasks), auth()->user());
+        $this->dispatch('toast', message: 'Comment deleted.', type: 'success');
     }
 
     public function startReply(int $commentId): void
