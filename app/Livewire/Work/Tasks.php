@@ -33,6 +33,8 @@ class Tasks extends Component
     #[Url] public string $dueTo = '';
     /** newest (default) | due | priority — open work always comes before completed work. */
     #[Url] public string $sort = 'newest';
+    /** list (table, 20 a page) | board (Kanban columns by status, up to 400 tasks) */
+    #[Url] public string $layout = 'list';
 
     public bool $showForm = false;
     public ?int $editingId = null;
@@ -319,8 +321,8 @@ class Tasks extends Component
             ->orderByRaw("CASE WHEN status = 'completed' THEN 1 ELSE 0 END")
             ->when($this->sort === 'priority', fn ($q) => $q->orderByRaw("CASE priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END")->orderByRaw('due_on IS NULL')->orderBy('due_on'))
             ->when($this->sort === 'due', fn ($q) => $q->orderByRaw('due_on IS NULL')->orderBy('due_on'))
-            ->latest('id')
-            ->paginate(20);
+            ->latest('id');
+        $tasks = $this->layout === 'board' ? $tasks->limit(400)->get() : $tasks->paginate(20);
 
         $own = $this->ownEmployee();
         $base = $this->visibleTasks();

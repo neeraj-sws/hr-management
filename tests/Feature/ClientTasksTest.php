@@ -96,6 +96,17 @@ class ClientTasksTest extends TestCase
         $c->set('view', 'list')->assertSee('Push notifications');
     }
 
+    public function test_staff_switch_the_tasks_page_between_list_and_board(): void
+    {
+        $this->task('Checkout page redesign', ['status' => 'in_progress', 'visible_to_client' => true]);
+        $this->task('Internal refactor', ['status' => 'on_hold']);
+        Livewire::actingAs($this->admin)->test(\App\Livewire\Work\Tasks::class)
+            ->assertSee('Checkout page redesign')->assertDontSeeHtml('<div class="tk-board">')
+            ->set('layout', 'board')->assertSeeHtml('<div class="tk-board">')->assertSee('Checkout page redesign')->assertSee('Internal refactor')
+            ->assertSee('Client can see')->assertSee('Hidden from client')->assertSee('KV')
+            ->set('status', 'on_hold')->assertSee('Internal refactor')->assertDontSee('Checkout page redesign');
+    }
+
     public function test_hidden_tasks_cannot_be_opened_by_the_client(): void
     {
         $hidden = $this->task('Internal refactor');

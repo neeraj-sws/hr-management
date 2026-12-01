@@ -1,4 +1,31 @@
 <div>
+    <style>
+        .tk-views{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line);margin:0 0 14px}
+        .tk-view{display:inline-flex;align-items:center;gap:7px;padding:9px 4px;margin-right:14px;border:0;background:none;border-bottom:2px solid transparent;margin-bottom:-1px;font:inherit;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer}
+        .tk-view.on{color:var(--navy);border-bottom-color:var(--navy)}
+        .tk-board{display:grid;grid-template-columns:repeat(4,minmax(250px,1fr));gap:14px;overflow-x:auto;align-items:start;padding-bottom:4px}
+        .tk-col{background:var(--canvas);border-radius:14px;padding:10px}
+        .tk-colh{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:10px;font-size:14px;font-weight:650}
+        .tk-ring{width:13px;height:13px;border-radius:50%;border:2.5px solid currentColor;flex:none}
+        .tk-num{font-size:11px;font-weight:700;border-radius:6px;padding:1px 7px;background:var(--blue-soft);color:var(--blue)}
+        .tk-card{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;transition:border-color .15s,box-shadow .15s}
+        .tk-card:hover{border-color:#c9d4e5;box-shadow:0 4px 14px rgba(16,30,54,.07)}
+        .tk-open{display:block;width:100%;text-align:left;background:none;border:0;padding:13px 14px 11px;cursor:pointer;font:inherit;color:inherit}
+        .tk-tags{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:9px}
+        .tk-tag{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;border-radius:6px;padding:2px 8px;line-height:1.5;white-space:nowrap}
+        .tk-tag.proj{background:var(--violet-soft);color:var(--violet)}
+        .tk-tag.p-low{background:var(--line-2);color:var(--ink-2)}.tk-tag.p-normal{background:var(--blue-soft);color:var(--blue)}.tk-tag.p-high{background:var(--amber-soft);color:var(--amber)}.tk-tag.p-urgent{background:var(--red-soft);color:var(--red)}
+        .tk-tag i{width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block}
+        .tk-card h5{font-size:14.5px;font-weight:650;margin:0;line-height:1.35;color:var(--ink)}
+        .tk-bar{height:5px;background:var(--line-2);border-radius:99px;margin-top:10px;overflow:hidden}.tk-bar span{display:block;height:100%;background:var(--blue)}
+        .tk-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line-2);margin-top:11px;padding-top:10px;font-size:12px;font-weight:500;color:var(--muted)}
+        .tk-av{width:26px;height:26px;border-radius:50%;background:var(--blue-soft);color:var(--blue);font-size:10.5px;font-weight:700;display:grid;place-items:center}
+        .tk-meta{display:flex;align-items:center;gap:10px;white-space:nowrap}.tk-meta span{display:inline-flex;align-items:center;gap:3px}
+        .tk-late{color:var(--red);font-weight:600}
+        .tk-act{display:flex;gap:6px;padding:0 14px 12px}
+        .tk-empty{font-size:12.5px;color:var(--faint);text-align:center;padding:16px 6px}
+        @media (max-width:900px){.tk-board{grid-template-columns:repeat(4,78vw)}}
+    </style>
     <div class="page-head">
         <div><h1>{{ $mine ? 'My Tasks' : 'Tasks' }}</h1><p>{{ $mine ? 'Your assigned work. Start a timer to log time; breaks and check-out pause it automatically.' : 'Assign and track work across your scope.' }}</p></div>
         <div class="actions">
@@ -29,6 +56,47 @@
             <label class="field"><span>Sort</span><select wire:model.live="sort"><option value="newest">Newest first</option><option value="due">Due date</option><option value="priority">Priority</option></select></label>
             @if($due === 'custom')<label class="field"><span>Due from</span><input type="date" wire:model.live="dueFrom"></label><label class="field"><span>Due to</span><input type="date" wire:model.live="dueTo"></label>@endif
         </div>
+        <div class="tk-views">
+            <button type="button" @class(['tk-view', 'on' => $layout !== 'board']) wire:click="$set('layout', 'list')"><x-icon name="list" class="icon-sm" />List</button>
+            <button type="button" @class(['tk-view', 'on' => $layout === 'board']) wire:click="$set('layout', 'board')"><x-icon name="layers" class="icon-sm" />Board</button>
+        </div>
+        @if($layout === 'board')
+        @php($colColor = ['todo' => 'var(--faint)', 'in_progress' => 'var(--blue)', 'on_hold' => 'var(--amber)', 'completed' => 'var(--green)'])
+        @php($colLabels = ['todo' => 'To do', 'in_progress' => 'In progress', 'on_hold' => 'On hold', 'completed' => 'Completed'])
+        <div class="tk-board">
+            @foreach($colLabels as $key => $label)
+                @php($col = $tasks->where('status', $key))
+                <div class="tk-col">
+                    <div class="tk-colh"><span class="tk-ring" style="color:{{ $colColor[$key] }}"></span>{{ $label }}<span class="tk-num">{{ $col->count() }}</span></div>
+                    @forelse($col as $task)
+                        @php($logged = $work->loggedSeconds($task))
+                        @php($pct = $task->progressPercent($logged))
+                        <div class="tk-card" wire:key="kb-{{ $task->id }}">
+                            <button type="button" class="tk-open" wire:click="open({{ $task->id }})">
+                                <div class="tk-tags">@if($task->project)<span class="tk-tag proj">{{ \Illuminate\Support\Str::limit($task->project->name, 22) }}</span>@endif<span class="tk-tag p-{{ $task->priority }}"><i></i>{{ ucfirst((string) $task->priority) }}</span>@if($clientReady && $task->project?->client_id)<span class="tk-tag" style="{{ $task->visible_to_client ? 'background:var(--green-soft);color:var(--green)' : 'background:var(--line-2);color:var(--muted)' }}" title="Client portal">{{ $task->visible_to_client ? 'Client can see' : 'Hidden from client' }}</span>@endif</div>
+                                <h5>@if($task->parent)<span class="muted">{{ \Illuminate\Support\Str::limit($task->parent->title, 20) }} › </span>@endif{{ $task->title }}</h5>
+                                @if($key !== 'completed' && $pct > 0)<div class="tk-bar"><span style="width: {{ $pct }}%"></span></div>@endif
+                                <div class="tk-foot">
+                                    <span style="display:inline-flex;align-items:center;gap:7px">@if(! $mine && $task->assignee)<span class="tk-av" title="{{ $task->assignee->name }}">{{ collect(preg_split('/\s+/', trim($task->assignee->name)))->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->join('') }}</span>@endif
+                                        @if($key === 'completed' && $task->completed_at)<span>Done {{ $task->completed_at->format('d M') }}</span>@elseif($task->due_on)<span @class(['tk-late' => $task->isOverdue()])>Due {{ $task->due_on->format('d M') }}</span>@else<span>No due date</span>@endif</span>
+                                    <span class="tk-meta">@if($runningTaskId === $task->id)<span style="color:var(--green)">● timer</span>@endif<span title="Time logged">@hms($logged)</span>@if($task->comments_count)<span title="Comments"><x-icon name="message" class="icon-sm" />{{ $task->comments_count }}</span>@endif</span>
+                                </div>
+                            </button>
+                            @if($own && $task->assignee_id === $own->id && $task->status !== 'completed')
+                                <div class="tk-act">
+                                    @if($runningTaskId === $task->id)<button class="btn btn-sm" wire:click="pause({{ $task->id }})"><x-icon name="pause" class="icon-sm" />Pause</button>@else<button class="btn btn-sm btn-primary" wire:click="start({{ $task->id }})"><x-icon name="play" class="icon-sm" />{{ $logged ? 'Resume' : 'Start' }}</button>@endif
+                                    <button class="btn btn-sm btn-success" wire:click="complete({{ $task->id }})" wire:confirm="Mark '{{ addslashes($task->title) }}' as completed?"><x-icon name="check" class="icon-sm" />Complete</button>
+                                </div>
+                            @endif
+                        </div>
+                    @empty
+                        <div class="tk-empty">No tasks here</div>
+                    @endforelse
+                </div>
+            @endforeach
+        </div>
+        @if($tasks->count() >= 400)<p class="small muted" style="margin:10px 2px 0">Showing the first 400 tasks. Use the filters to narrow down.</p>@endif
+        @else
         <div class="table-wrap"><table class="table">
             <thead><tr><th>Task</th>@unless($mine)<th>Assignee</th>@endunless<th>Priority</th><th>Due</th><th class="num">Est / logged</th><th>Progress</th><th>Status</th><th></th></tr></thead>
             <tbody>
@@ -66,6 +134,7 @@
             </tbody>
         </table></div>
         {{ $tasks->links() }}
+        @endif
     </section>
 
     @if($showForm)
