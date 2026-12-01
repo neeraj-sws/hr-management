@@ -47,7 +47,7 @@ class ClientTasksTest extends TestCase
 
     private function task(string $title, array $extra = []): Task
     {
-        return Task::create(['title' => $title, 'assignee_id' => $this->dev->id, 'project_id' => $this->project->id, 'status' => 'todo', 'priority' => 'normal'] + $extra);
+        return Task::create(array_merge(['title' => $title, 'assignee_id' => $this->dev->id, 'project_id' => $this->project->id, 'status' => 'todo', 'priority' => 'normal'], $extra));
     }
 
     public function test_the_client_sees_only_tasks_the_manager_has_shown_on_board_and_list(): void
@@ -63,10 +63,37 @@ class ClientTasksTest extends TestCase
 
         $this->actingAs($this->clientUser)->get(route('client.tasks'))->assertOk()
             ->assertSee('Checkout page redesign')->assertDontSee('Internal refactor')->assertDontSee('Other client work')
-            ->assertSee('In progress')->assertSee('Due 25 Nov');
+            ->assertSee('In progress')->assertSee('Due 25 Nov')->assertSee('Your projects')->assertSee('Kanban');
         Livewire::actingAs($this->clientUser)->test(\App\Livewire\Client\Tasks::class)->set('view', 'list')->set('due', 'overdue')
             ->assertSee('Checkout page redesign')->assertSee('6 days overdue');
         $this->actingAs($this->clientUser)->get(route('client.dashboard'))->assertOk()->assertSee('Open tasks')->assertSee('Recent activity');
+    }
+
+    public function test_the_client_filters_by_project_priority_due_and_search(): void
+    {
+        $second = Project::create(['name' => 'Mobile App', 'status' => 'active', 'client_id' => $this->project->client_id]);
+        $this->task('Urgent login fix', ['priority' => 'urgent', 'visible_to_client' => true, 'due_on' => '2026-11-20']);
+        $this->task('Footer text', ['priority' => 'low', 'visible_to_client' => true]);
+        Task::create(['title' => 'Push notifications', 'assignee_id' => $this->dev->id, 'project_id' => $second->id, 'status' => 'in_progress', 'priority' => 'normal', 'visible_to_client' => true]);
+
+        $c = Livewire::actingAs($this->clientUser)->test(\App\Livewire\Client\Tasks::class);
+        $c->assertSee('Urgent login fix')->assertSee('Push notifications')->assertSee('Mobile App');
+        $c->set('priority', 'urgent');
+        $c->assertSee('Urgent login fix');
+        $c->assertDontSee('Footer text');
+        $c->assertSee('Priority: Urgent');
+        $c->call('clearFilters');
+        $c->assertSee('Footer text');
+        $c->set('due', 'none');
+        $c->assertSee('Footer text');
+        $c->assertDontSee('Urgent login fix');
+        $c->call('clearFilters')->set('search', 'footer');
+        $c->assertSee('Footer text');
+        $c->assertDontSee('Urgent login fix');
+        $c->call('clearFilters')->set('project', $second->id);
+        $c->assertSee('Push notifications');
+        $c->assertDontSee('Footer text');
+        $c->set('view', 'list')->assertSee('Push notifications');
     }
 
     public function test_hidden_tasks_cannot_be_opened_by_the_client(): void

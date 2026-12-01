@@ -23,6 +23,11 @@ class Tasks extends Component
     #[Url] public ?int $project = null;
     #[Url] public string $status = '';
     #[Url] public string $due = '';
+    #[Url] public string $priority = '';
+    /** due (soonest first, default) | newest | priority */
+    #[Url] public string $sort = 'due';
+    /** The Completed column shows the latest 12 unless the client asks for all. */
+    public bool $allDone = false;
     #[Url(as: 'task')] public ?int $openId = null;
     public string $comment = '';
     public ?int $replyTo = null;
@@ -32,6 +37,12 @@ class Tasks extends Component
     {
         abort_unless(auth()->user()?->client_id, 403);
         if (! in_array($this->view, ['board', 'list'], true)) $this->view = 'board';
+        if (! in_array($this->sort, ['due', 'newest', 'priority'], true)) $this->sort = 'due';
+    }
+
+    public function clearFilters(): void
+    {
+        $this->reset('search', 'status', 'due', 'priority', 'sort');
     }
 
     public function open(int $id, ClientTaskService $tasks): void
@@ -73,15 +84,21 @@ class Tasks extends Component
     {
         $user = auth()->user();
         $base = $tasks->tasksFor($user);
+        $scoped = (clone $base)->when($this->project, fn ($q, $id) => $q->where('project_id', $id));
         $term = trim($this->search);
-        $filtered = (clone $base)->with(['project', 'assignee', 'parent'])->withCount(['comments' => fn ($q) => ClientTaskService::ready() ? $q->where('visible_to_client', true) : $q])
+        $filtered = (clone $base)->with(['project', 'assignee', 'parent'])->withCount(['attachments', 'comments' => fn ($q) => ClientTaskService::ready() ? $q->where('visible_to_client', true) : $q])
             ->when($term !== '', fn ($q) => $q->where('title', 'like', "%{$term}%"))
             ->when($this->project, fn ($q, $id) => $q->where('project_id', $id))
             ->when($this->status === 'open', fn ($q) => $q->where('status', '!=', 'completed'))
             ->when($this->status && $this->status !== 'open', fn ($q) => $q->where('status', $this->status))
             ->when($this->due === 'overdue', fn ($q) => $q->where('status', '!=', 'completed')->whereDate('due_on', '<', today()))
-            ->when($this->due === 'week', fn ($q) => $q->whereBetween('due_on', [today()->toDateString(), today()->addDays(7)->toDateString()]))
-            ->orderByRaw("CASE WHEN status = 'completed' THEN 1 ELSE 0 END")->orderByRaw('due_on IS NULL')->orderBy('due_on')->latest('id')
+            ->when($this->due === 'week', fn ($q) => $q->where('status', '!=', 'completed')->whereBetween('due_on', [today()->toDateString(), today()->addDays(7)->toDateString()]))
+            ->when($this->due === 'none', fn ($q) => $q->whereNull('due_on'))
+            ->when(in_array($this->priority, WorkService::PRIORITIES, true), fn ($q) => $q->where('priority', $this->priority))
+            ->when($this->sort === 'priority', fn ($q) => $q->orderByRaw("CASE priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END"))
+            ->when($this->sort === 'newest', fn ($q) => $q->latest('id'))
+            ->when($this->sort !== 'newest', fn ($q) => $q->orderByRaw('due_on IS NULL')->orderBy('due_on'))
+            ->orderByDesc('completed_at')->latest('id')
             ->limit(500)->get();
 
         $opened = $this->openId ? (clone $base)->with(['project', 'assignee', 'parent', 'attachments', 'timeEntries'])->find($this->openId) : null;
@@ -92,14 +109,16 @@ class Tasks extends Component
         return view('livewire.client.tasks', [
             'tasks' => $filtered,
             'counts' => [
-                'total' => (clone $base)->count(),
-                'todo' => (clone $base)->where('status', 'todo')->count(),
-                'in_progress' => (clone $base)->where('status', 'in_progress')->count(),
-                'on_hold' => (clone $base)->where('status', 'on_hold')->count(),
-                'completed' => (clone $base)->where('status', 'completed')->count(),
-                'overdue' => (clone $base)->where('status', '!=', 'completed')->whereDate('due_on', '<', today())->count(),
+                'total' => (clone $scoped)->count(),
+                'todo' => (clone $scoped)->where('status', 'todo')->count(),
+                'in_progress' => (clone $scoped)->where('status', 'in_progress')->count(),
+                'on_hold' => (clone $scoped)->where('status', 'on_hold')->count(),
+                'completed' => (clone $scoped)->where('status', 'completed')->count(),
+                'overdue' => (clone $scoped)->where('status', '!=', 'completed')->whereDate('due_on', '<', today())->count(),
             ],
             'projects' => Project::where('client_id', $user->client_id)->orderBy('name')->get(['id', 'name', 'client_sees_developer']),
+            'openByProject' => (clone $base)->where('status', '!=', 'completed')->selectRaw('project_id, COUNT(*) AS n')->groupBy('project_id')->pluck('n', 'project_id'),
+            'activeFilters' => (int) ($this->status !== '') + (int) ($this->due !== '') + (int) ($this->priority !== '') + (int) ($this->sort !== 'due'),
             'opened' => $opened,
             'openedSubtasks' => $opened ? (clone $base)->where('parent_id', $opened->id)->get() : collect(),
             'thread' => $opened ? $tasks->clientThread($opened) : collect(),
