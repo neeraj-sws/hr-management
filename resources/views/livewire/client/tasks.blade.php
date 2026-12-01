@@ -90,7 +90,7 @@
             </div>
 
             <div class="ctp-bar">
-                <button type="button" @class(['ctp-tab', 'on' => $view === 'board']) wire:click="$set('view', 'board')"><x-icon name="layers" class="icon-sm" />Kanban</button>
+                <button type="button" @class(['ctp-tab', 'on' => $view === 'board']) wire:click="$set('view', 'board')"><x-icon name="layers" class="icon-sm" />Board</button>
                 <button type="button" @class(['ctp-tab', 'on' => $view === 'list']) wire:click="$set('view', 'list')"><x-icon name="list" class="icon-sm" />Table</button>
                 <div class="ctp-tools" x-data="{ open: false }" x-on:keydown.escape.window="open = false">
                     <label class="ctp-search"><x-icon name="search" class="icon-sm" /><input type="search" wire:model.live.debounce.400ms="search" placeholder="Search tasks" aria-label="Search tasks"></label>

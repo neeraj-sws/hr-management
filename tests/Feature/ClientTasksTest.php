@@ -63,7 +63,7 @@ class ClientTasksTest extends TestCase
 
         $this->actingAs($this->clientUser)->get(route('client.tasks'))->assertOk()
             ->assertSee('Checkout page redesign')->assertDontSee('Internal refactor')->assertDontSee('Other client work')
-            ->assertSee('In progress')->assertSee('Due 25 Nov')->assertSee('Your projects')->assertSee('Kanban');
+            ->assertSee('In progress')->assertSee('Due 25 Nov')->assertSee('Your projects')->assertSee('Board');
         Livewire::actingAs($this->clientUser)->test(\App\Livewire\Client\Tasks::class)->set('view', 'list')->set('due', 'overdue')
             ->assertSee('Checkout page redesign')->assertSee('6 days overdue');
         $this->actingAs($this->clientUser)->get(route('client.dashboard'))->assertOk()->assertSee('Open tasks')->assertSee('Recent activity');
