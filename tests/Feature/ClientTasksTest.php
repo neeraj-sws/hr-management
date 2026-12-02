@@ -150,6 +150,23 @@ class ClientTasksTest extends TestCase
         $this->assertSame(0, TaskComment::where('task_id', $task->id)->count(), 'the reply goes with the comment');
     }
 
+    public function test_the_client_dashboard_shows_counts_overview_activity_and_timesheets(): void
+    {
+        $this->task('Done last week', ['status' => 'completed', 'completed_at' => now()->subDays(3), 'visible_to_client' => true]);
+        $this->task('Done long ago', ['status' => 'completed', 'completed_at' => now()->subDays(20), 'visible_to_client' => true]);
+        $this->task('Working now', ['status' => 'in_progress', 'visible_to_client' => true, 'due_on' => '2026-11-20']);
+        $this->task('Not shared', ['status' => 'todo']);
+
+        $page = Livewire::actingAs($this->clientUser)->test(\App\Livewire\Client\Dashboard::class)
+            ->assertSee('Welcome back')->assertSee('Tasks overview')->assertSee('Timesheet summary')->assertSee('Recent activity')
+            ->assertSee('Source India')->assertSee('Open timesheet')->assertSee('Last 14 days')
+            ->assertSee('Done last week')->assertDontSee('Done long ago')->assertDontSee('Not shared');
+        $page->set('days', 30)->assertSee('Done long ago');
+        $page->set('days', 99)->assertOk(); // an unknown period is ignored by the select, the page keeps working
+        $page->set('days', 14)->set('project', $this->project->id)->assertSee('Source India');
+        $this->actingAs($this->clientUser)->get(route('client.dashboard'))->assertOk()->assertSee('67%', false)->assertSee('Total tasks');
+    }
+
     public function test_hidden_tasks_cannot_be_opened_by_the_client(): void
     {
         $hidden = $this->task('Internal refactor');
