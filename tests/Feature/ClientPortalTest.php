@@ -227,6 +227,11 @@ class ClientPortalTest extends TestCase
         // Once sent, the client sees and prints it; others cannot.
         $invoice->update(['status' => 'Sent']);
         $this->actingAs($this->clientUser)->get(route('client.invoices'))->assertOk()->assertSee($invoice->number());
+        $this->get(route('client.invoices'))->assertSee('Showing 1–1 of 1 invoice', false)->assertSee('View / PDF')->assertSee('civ-pill sent', false)->assertSee('Client Portal');
+        // more than 10 invoices are split into pages of 10
+        foreach (range(1, 11) as $i) { $copy = $invoice->replicate(); $copy->number = 9000 + $i; $copy->save(); }
+        \Livewire\Livewire::actingAs($this->clientUser)->test(\App\Livewire\Client\Invoices::class)->assertSee('Showing 1–10 of 12 invoices', false)->call('gotoPage', 2)->assertSee('Showing 11–12 of 12 invoices', false);
+        \App\Models\BillingInvoice::where('id', '!=', $invoice->id)->delete();
         $this->get(route('client.invoices.print', $invoice))->assertOk()->assertSee('Tax Invoice');
     }
 
