@@ -6,8 +6,8 @@
         .cdb-av{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;background:var(--blue-soft);color:var(--blue);font-weight:800;font-size:22px;flex:none}
         .cdb-hello h1{margin:0;font-size:26px;font-weight:800;letter-spacing:-.02em;color:var(--navy);line-height:1.2}
         .cdb-hello p{margin:3px 0 0;color:var(--muted);font-size:13.5px}
-        .cdb-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-        .cdb-sel{height:40px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:0 12px;font:inherit;font-size:13.5px;font-weight:600;color:var(--ink-2)}
+        .cdb-tools{display:flex;flex-direction:row;gap:10px;align-items:center;flex-wrap:wrap}
+        .cdb-sel{width:auto;min-width:130px;max-width:220px;height:40px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:0 12px;font:inherit;font-size:13.5px;font-weight:600;color:var(--ink-2)}
         .cdb-today{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:5px 14px;line-height:1.25}
         .cdb-today small{display:block;color:var(--muted);font-size:11.5px}.cdb-today strong{font-size:13.5px;font-weight:700}
         .cdb-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
@@ -66,7 +66,9 @@
     </style>
     @php($fmt = fn ($m) => \App\Support\Duration::fromMinutes((int) $m))
     @php($me = auth()->user())
-    @php($initials = collect(preg_split('/\s+/', trim((string) $me->name)))->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->join(''))
+    {{-- A client login is sometimes named by its phone number: greet the contact person (or the company) instead. --}}
+    @php($who = collect([$me->client?->contact_name, $me->name, $me->client?->name])->map(fn ($n) => trim((string) $n))->first(fn ($n) => $n !== '' && preg_match('/\pL/u', $n)) ?? 'there')
+    @php($initials = collect(preg_split('/\s+/', trim($who)))->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->join(''))
     @php($palette = ['#3461d1', '#6b4bd1', '#12804a', '#c2410c', '#0e7490', '#be185d'])
     @php($segments = [['To do', $stats['todo'], '#8aa4e8'], ['In progress', $stats['in_progress'], '#3461d1'], ['On hold', $stats['on_hold'], '#e0a537'], ['Completed', $stats['completed'], '#12804a']])
     @php($circ = 2 * M_PI * 52)
@@ -74,7 +76,7 @@
     <div class="cdb-top">
         <div class="cdb-hello">
             <span class="cdb-av">{{ $initials }}</span>
-            <div><h1>Welcome back, {{ $me->name }}!</h1><p>Your tasks, recent activity, and each project's timesheet for review and approval.</p></div>
+            <div><h1>Welcome back, {{ $who }}!</h1><p>Your tasks, recent activity, and each project's timesheet for review and approval.</p></div>
         </div>
         <div class="cdb-tools">
             @if($allProjects->count() > 1)<select class="cdb-sel" wire:model.live="project" aria-label="Project"><option value="0">All projects</option>@foreach($allProjects as $p)<option value="{{ $p->id }}">{{ $p->name }}</option>@endforeach</select>@endif

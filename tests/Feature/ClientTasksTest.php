@@ -161,6 +161,8 @@ class ClientTasksTest extends TestCase
             ->assertSee('Welcome back')->assertSee('Tasks overview')->assertSee('Timesheet summary')->assertSee('Recent activity')
             ->assertSee('Source India')->assertSee('Open timesheet')->assertSee('Last 14 days')
             ->assertSee('Done last week')->assertDontSee('Done long ago')->assertDontSee('Not shared');
+        $this->clientUser->update(['name' => '+91 9910119955']);
+        Livewire::actingAs($this->clientUser->fresh())->test(\App\Livewire\Client\Dashboard::class)->assertDontSee('Welcome back, +91')->assertSee('Welcome back,');
         $page->set('days', 30)->assertSee('Done long ago');
         $page->set('days', 99)->assertOk(); // an unknown period is ignored by the select, the page keeps working
         $page->set('days', 14)->set('project', $this->project->id)->assertSee('Source India');
