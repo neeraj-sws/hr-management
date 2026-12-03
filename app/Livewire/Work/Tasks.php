@@ -25,6 +25,7 @@ class Tasks extends Component
     /** '' = all tasks: completed work stays in the list with a Completed badge (open work first). */
     #[Url] public string $status = '';
     #[Url] public string $priority = '';
+    #[Url] public ?int $client = null;
     #[Url] public ?int $project = null;
     #[Url] public ?int $assignee = null;
     #[Url] public string $due = '';
@@ -73,8 +74,10 @@ class Tasks extends Component
 
     public function updated($property): void
     {
-        if (in_array($property, ['search', 'status', 'priority', 'project', 'assignee', 'due', 'dueFrom', 'dueTo'], true)) $this->resetPage();
+        if (in_array($property, ['search', 'status', 'priority', 'client', 'project', 'assignee', 'due', 'dueFrom', 'dueTo'], true)) $this->resetPage();
         if ($property === 'due' && $this->due !== 'custom') $this->reset('dueFrom', 'dueTo');
+        // Picking another client clears a project that belongs to someone else.
+        if ($property === 'client' && $this->project && $this->client && ! Project::whereKey($this->project)->where('client_id', $this->client)->exists()) $this->project = null;
     }
 
     private function canAssign(): bool
@@ -348,11 +351,12 @@ class Tasks extends Component
     public function render(WorkService $work)
     {
         $term = trim($this->search);
-        $tasks = $this->visibleTasks()->with(['assignee', 'project', 'timeEntries', 'parent', 'creator'])->withCount(['subtasks', 'subtasks as subtasks_done_count' => fn ($q) => $q->where('status', 'completed'), 'comments'])
+        $tasks = $this->visibleTasks()->with(['assignee', 'project', 'timeEntries', 'parent', 'creator'])->with('project.client')->withCount(['subtasks', 'subtasks as subtasks_done_count' => fn ($q) => $q->where('status', 'completed'), 'comments'])
             ->when($term !== '', fn ($q) => $q->where('title', 'like', "%{$term}%"))
             ->when($this->status === 'open', fn ($q) => $q->where('status', '!=', 'completed'))
             ->when($this->status && $this->status !== 'open', fn ($q) => $q->where('status', $this->status))
             ->when($this->priority, fn ($q, $p) => $q->where('priority', $p))
+            ->when($this->client, fn ($q, $id) => $q->whereHas('project', fn ($p) => $p->where('client_id', $id)))
             ->when($this->project, fn ($q, $id) => $q->where('project_id', $id))
             ->when(! $this->mine && $this->assignee, fn ($q) => $q->where('assignee_id', $this->assignee))
             ->when($this->due === 'overdue', fn ($q) => $q->where('status', '!=', 'completed')->whereDate('due_on', '<', today()))
@@ -369,6 +373,7 @@ class Tasks extends Component
 
         $own = $this->ownEmployee();
         $base = $this->visibleTasks();
+        $projectList = Project::when(! $this->mine && ! $this->user()->canAny(['hr.manage', 'employees.manage']), fn ($q) => $q->where('manager_id', $own?->id ?? 0))->orderBy('name')->get(['id', 'name', 'client_id']);
 
         $opened = $this->openId ? $this->visibleTasks()->with(['assignee', 'project', 'parent', 'subtasks.assignee', 'comments.author', 'timeEntries', 'creator', 'attachments'])->find($this->openId) : null;
         // Completion history: who created, assigned, started, completed or re-opened the task, and when.
@@ -387,7 +392,8 @@ class Tasks extends Component
             'runningTaskId' => $own ? TaskTimeEntry::where('employee_id', $own->id)->where('status', 'running')->value('task_id') : null,
             'counts' => ['total' => (clone $base)->count(), 'todo' => (clone $base)->where('status', 'todo')->count(), 'on_hold' => (clone $base)->where('status', 'on_hold')->count(), 'open' => (clone $base)->where('status', '!=', 'completed')->count(), 'overdue' => (clone $base)->where('status', '!=', 'completed')->whereDate('due_on', '<', today())->count(), 'in_progress' => (clone $base)->where('status', 'in_progress')->count(), 'done_week' => (clone $base)->where('status', 'completed')->where('completed_at', '>=', now()->startOfWeek())->count(), 'completed' => (clone $base)->where('status', 'completed')->count()],
             'history' => $history,
-            'projects' => Project::when(! $this->mine && ! $this->user()->canAny(['hr.manage', 'employees.manage']), fn ($q) => $q->where('manager_id', $own?->id ?? 0))->orderBy('name')->get(['id', 'name']),
+            'projects' => $projectList->when($this->client, fn ($c, $id) => $c->where('client_id', $id))->values(),
+            'clients' => \App\Models\Client::whereIn('id', $projectList->pluck('client_id')->filter()->unique())->orderBy('name')->get(['id', 'name']),
             'assignees' => $this->canAssign() ? AttendanceEmployee::where('is_active', true)->when(! $this->user()->canAny(['hr.manage', 'employees.manage']), fn ($q) => $q->whereIn('id', $this->teamEmployeeIds()->all() ?: [0]))->orderBy('name')->get(['id', 'name']) : collect(),
             'canAssign' => $this->canAssign(),
             'canAddOwn' => $this->canAddOwn(),

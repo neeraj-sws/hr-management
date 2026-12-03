@@ -54,6 +54,7 @@
             <label class="field grow"><span>Search</span><input type="search" wire:model.live.debounce.300ms="search" placeholder="Task title"></label>
             <label class="field"><span>Status</span><select wire:model.live="status"><option value="">All (open first)</option><option value="open">Open</option><option value="todo">To do</option><option value="in_progress">In progress</option><option value="on_hold">On hold</option><option value="completed">Completed</option></select></label>
             <label class="field"><span>Priority</span><select wire:model.live="priority"><option value="">Any</option><option value="urgent">Urgent</option><option value="high">High</option><option value="normal">Normal</option><option value="low">Low</option></select></label>
+            @if($clients->isNotEmpty())<label class="field"><span>Client</span><select wire:model.live="client"><option value="">All clients</option>@foreach($clients as $c)<option value="{{ $c->id }}">{{ $c->name }}</option>@endforeach</select></label>@endif
             <label class="field"><span>Project</span><select wire:model.live="project"><option value="">Any</option>@foreach($projects as $p)<option value="{{ $p->id }}">{{ $p->name }}</option>@endforeach</select></label>
             @if(!$mine && $assignees->isNotEmpty())<label class="field"><span>Assignee</span><select wire:model.live="assignee"><option value="">Anyone</option>@foreach($assignees as $a)<option value="{{ $a->id }}">{{ $a->name }}</option>@endforeach</select></label>@endif
             <label class="field"><span>Due</span><select wire:model.live="due"><option value="">Any time</option><option value="overdue">Overdue</option><option value="today">Due today</option><option value="week">Next 7 days</option><option value="late">Completed late</option><option value="custom">Custom dates…</option></select></label>
@@ -79,7 +80,7 @@
                         @php($canMove = $canAssign || ($own && $task->assignee_id === $own->id))
                         <div @class(['tk-card', 'tk-drag' => $canMove]) wire:key="kb-{{ $task->id }}" @if($canMove) wire:sort:item="{{ $task->id }}" @else wire:sort:ignore @endif>
                             <button type="button" class="tk-open" wire:click="open({{ $task->id }})">
-                                <div class="tk-tags">@if($task->project)<span class="tk-tag proj">{{ \Illuminate\Support\Str::limit($task->project->name, 22) }}</span>@endif<span class="tk-tag p-{{ $task->priority }}"><i></i>{{ ucfirst((string) $task->priority) }}</span>@if($clientReady && $task->project?->client_id)<span class="tk-tag" style="{{ $task->visible_to_client ? 'background:var(--green-soft);color:var(--green)' : 'background:var(--line-2);color:var(--muted)' }}" title="Client portal">{{ $task->visible_to_client ? 'Client can see' : 'Hidden from client' }}</span>@endif</div>
+                                <div class="tk-tags">@if($task->project)<span class="tk-tag proj" title="{{ $task->project->client?->name ?? $task->project->client_name }}">@if($task->project->client?->name){{ \Illuminate\Support\Str::limit($task->project->client->name, 14) }} · @endif{{ \Illuminate\Support\Str::limit($task->project->name, 22) }}</span>@endif<span class="tk-tag p-{{ $task->priority }}"><i></i>{{ ucfirst((string) $task->priority) }}</span>@if($clientReady && $task->project?->client_id)<span class="tk-tag" style="{{ $task->visible_to_client ? 'background:var(--green-soft);color:var(--green)' : 'background:var(--line-2);color:var(--muted)' }}" title="Client portal">{{ $task->visible_to_client ? 'Client can see' : 'Hidden from client' }}</span>@endif</div>
                                 <h5>@if($task->parent)<span class="muted">{{ \Illuminate\Support\Str::limit($task->parent->title, 20) }} › </span>@endif{{ $task->title }}</h5>
                                 @if($key !== 'completed' && $pct > 0)<div class="tk-bar"><span style="width: {{ $pct }}%"></span></div>@endif
                                 <div class="tk-foot">
@@ -106,12 +107,14 @@
         @if($tasks->count() >= 400)<p class="small muted" style="margin:10px 2px 0">Showing the first 400 tasks. Use the filters to narrow down.</p>@endif
         @else
         <div class="table-wrap"><table class="table">
-            <thead><tr><th>Task</th>@unless($mine)<th>Assignee</th>@endunless<th>Priority</th><th>Due</th><th class="num">Est / logged</th><th>Progress</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th>Task</th><th>Client</th><th>Project</th>@unless($mine)<th>Assignee</th>@endunless<th>Priority</th><th>Due</th><th class="num">Est / logged</th><th>Progress</th><th>Status</th><th></th></tr></thead>
             <tbody>
             @forelse($tasks as $task)
                 @php($logged = $work->loggedSeconds($task))
                 <tr wire:key="t-{{ $task->id }}">
-                    <td><button type="button" class="linklike" wire:click="open({{ $task->id }})"><strong>@if($task->parent)<span class="muted">{{ \Illuminate\Support\Str::limit($task->parent->title, 25) }} › </span>@endif{{ $task->title }}</strong></button><small>{{ $task->project?->name ?? 'No project' }}@if($task->subtasks_count) · {{ $task->subtasks_done_count }}/{{ $task->subtasks_count }} subtasks @endif @if($task->comments_count) · 💬 {{ $task->comments_count }}@endif @if($task->work_date) · for {{ $task->work_date->format('d M') }}@endif</small>@if($clientReady && $task->project?->client_id)<small>@if($task->visible_to_client)<span style="color:var(--green)">● Client can see</span>@else<span class="muted">○ Hidden from client</span>@endif</small>@endif@if($task->creator && $task->created_by !== $task->assignee?->user_id)<small>Assigned by {{ $task->creator->name }}</small>@endif</td>
+                    <td><button type="button" class="linklike" wire:click="open({{ $task->id }})"><strong>@if($task->parent)<span class="muted">{{ \Illuminate\Support\Str::limit($task->parent->title, 25) }} › </span>@endif{{ $task->title }}</strong></button><small>@if($task->subtasks_count){{ $task->subtasks_done_count }}/{{ $task->subtasks_count }} subtasks @endif @if($task->comments_count) · 💬 {{ $task->comments_count }}@endif @if($task->work_date) · for {{ $task->work_date->format('d M') }}@endif</small>@if($clientReady && $task->project?->client_id)<small>@if($task->visible_to_client)<span style="color:var(--green)">● Client can see</span>@else<span class="muted">○ Hidden from client</span>@endif</small>@endif@if($task->creator && $task->created_by !== $task->assignee?->user_id)<small>Assigned by {{ $task->creator->name }}</small>@endif</td>
+                    <td>{{ $task->project?->client?->name ?? $task->project?->client_name ?? '—' }}</td>
+                    <td>@if($task->project)<a href="{{ request()->fullUrlWithQuery(['project' => $task->project_id, 'client' => $task->project->client_id]) }}" wire:navigate style="font-weight:600">{{ $task->project->name }}</a>@else<span class="muted">No project</span>@endif</td>
                     @unless($mine)<td>{{ $task->assignee?->name }}</td>@endunless
                     <td><x-badge :status="$task->priority" /></td>
                     <td class="nowrap">@if($task->due_on){{ $task->due_on->format('d M Y') }}@if($task->isOverdue())<small style="color:var(--red)">{{ $task->due_on->diffInDays(today()) }} days overdue</small>@elseif($task->wasCompletedLate())<small style="color:var(--amber)">completed late</small>@endif @else — @endif
@@ -137,7 +140,7 @@
                     </div></td>
                 </tr>
             @empty
-                <tr><td colspan="8"><x-empty title="No tasks match these filters" icon="check-square" /></td></tr>
+                <tr><td colspan="10"><x-empty title="No tasks match these filters" icon="check-square" /></td></tr>
             @endforelse
             </tbody>
         </table></div>

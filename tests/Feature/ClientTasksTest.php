@@ -167,6 +167,20 @@ class ClientTasksTest extends TestCase
         $this->actingAs($this->clientUser)->get(route('client.dashboard'))->assertOk()->assertSee('67%', false)->assertSee('Total tasks');
     }
 
+    public function test_staff_tasks_show_client_and_project_columns_and_filter_by_client(): void
+    {
+        $this->task('Source India fix');
+        $other = Project::create(['name' => 'Other Co site', 'status' => 'active']);
+        Task::create(['title' => 'Unrelated work', 'assignee_id' => $this->dev->id, 'project_id' => $other->id, 'status' => 'todo', 'priority' => 'normal']);
+        $client = $this->project->client;
+
+        $page = Livewire::actingAs($this->admin)->test(\App\Livewire\Work\Tasks::class)
+            ->assertSee('Client')->assertSee('Source India fix')->assertSee('Unrelated work');
+        $page->set('client', $client->id)->assertSee('Source India fix')->assertDontSee('Unrelated work');
+        // choosing another client drops a project that is not theirs
+        $page->set('project', $other->id)->set('client', $client->id)->assertSet('project', null);
+    }
+
     public function test_hidden_tasks_cannot_be_opened_by_the_client(): void
     {
         $hidden = $this->task('Internal refactor');
