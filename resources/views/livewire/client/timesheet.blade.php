@@ -23,9 +23,9 @@
         .cts-stat.hl .cts-si{background:#dbe8ff}
         .cts-stat div>span{display:block;font-size:13.5px;color:var(--ink-2)}
         .cts-stat b{display:block;font-size:25px;font-weight:800;color:var(--navy);margin-top:1px;line-height:1.2}
-        .cts-act{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:8px;min-width:220px}
-        .cts-approve{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:50px;padding:0 26px;border:0;border-radius:12px;background:var(--blue);color:#fff;font:inherit;font-weight:800;font-size:16px;cursor:pointer;box-shadow:0 6px 16px rgba(52,97,209,.28)}
-        .cts-approve:disabled{opacity:.5;cursor:not-allowed;box-shadow:none}.cts-approve svg{width:20px;height:20px}
+        .cts-act{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:8px;min-width:170px}
+        .cts-approve{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 18px;border:0;border-radius:10px;background:var(--blue);color:#fff;font:inherit;font-weight:700;font-size:14px;cursor:pointer;box-shadow:0 4px 12px rgba(52,97,209,.25)}
+        .cts-approve:disabled{opacity:.5;cursor:not-allowed;box-shadow:none}.cts-approve svg{width:17px;height:17px}
         .cts-note{font-size:13px;font-weight:700;border-radius:999px;padding:5px 14px;background:#f1f4f9;color:var(--ink-2)}
         .cts-note.ok{background:var(--green-soft);color:var(--green)}.cts-note.warn{background:var(--amber-soft);color:#b45309}
         .cts-tablecard{padding:6px 12px 12px;overflow:hidden}
@@ -41,11 +41,11 @@
         .cts-t .task small{display:block;color:var(--muted)}
         .cts-done{display:inline-flex;align-items:center;gap:5px;background:var(--green-soft);color:var(--green);font-weight:700;border-radius:999px;padding:3px 12px;font-size:13px}.cts-done svg{width:15px;height:15px}
         .cts-st{display:inline-block;background:#f1f4f9;color:var(--ink-2);font-weight:600;border-radius:999px;padding:3px 12px;font-size:13px}
-        .cts-rv{display:inline-block;background:#eef1f7;color:var(--ink-2);border-radius:8px;padding:6px 14px;font-size:13px;white-space:nowrap}
+        .cts-rv{display:inline-block;background:#eef1f7;color:var(--ink-2);border-radius:8px;padding:5px 12px;font-size:12.5px;white-space:nowrap}
         .cts-rv.ok{background:var(--green-soft);color:var(--green);font-weight:700}.cts-rv.open{background:var(--amber-soft);color:#b45309;font-weight:700}
-        .cts-btn{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 16px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-weight:700;font-size:14px;cursor:pointer}
-        .cts-btn svg{width:17px;height:17px}.cts-btn.pri{background:var(--blue);border-color:var(--blue);color:#fff;min-width:54px;justify-content:center}
-        .cts-acts{display:flex;gap:8px;white-space:nowrap}
+        .cts-btn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-weight:600;font-size:13px;cursor:pointer}
+        .cts-btn svg{width:15px;height:15px}.cts-btn.pri{background:var(--blue);border-color:var(--blue);color:#fff;min-width:44px;justify-content:center}
+        .cts-acts{display:flex;gap:6px;white-space:nowrap}
         .cts-obj{margin-top:6px;padding:5px 10px;border-left:3px solid var(--line);font-size:12.5px;background:#fafbfd;border-radius:0 8px 8px 0}
     </style>
     @php($fmt = fn ($m) => \App\Support\Duration::fromMinutes((int) $m))
