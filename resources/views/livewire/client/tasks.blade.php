@@ -33,7 +33,7 @@
         .ctp-chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:-4px 0 14px}
         .ctp-chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;background:var(--blue-soft);color:var(--navy);border-radius:999px;padding:3px 6px 3px 10px}
         .ctp-chip button{border:0;background:none;cursor:pointer;color:var(--muted);font-size:15px;line-height:1;padding:0 3px}
-        .ctp-board{display:grid;grid-template-columns:repeat(4,minmax(240px,1fr));gap:14px;overflow-x:auto;align-items:start;padding-bottom:4px}
+        .ctp-board{display:grid;grid-template-columns:repeat(4,minmax(220px,1fr));gap:14px;overflow-x:auto;align-items:start;padding-bottom:4px}
         .ctp-col{background:var(--canvas);border-radius:14px;padding:10px}
         .ctp-colh{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:10px;font-size:14px;font-weight:650;color:var(--ink)}
         .ctp-ring{width:13px;height:13px;border-radius:50%;border:2.5px solid currentColor;flex:none;display:inline-block}

@@ -13,7 +13,7 @@
         .portal-top{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 22px;background:#1f3a5f;color:#fff;flex-wrap:wrap}
         .portal-top a{color:#fff;text-decoration:none;opacity:.85;margin-right:16px;font-weight:600}.portal-top a.on,.portal-top a:hover{opacity:1;text-decoration:underline}
         .portal-top .who{font-size:13px;opacity:.9}.portal-top button{background:transparent;border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:8px;padding:4px 10px;cursor:pointer}
-        .portal-main{max-width:1200px;margin:0 auto;padding:22px 16px}
+        .portal-main{max-width:1560px;margin:0 auto;padding:22px 16px}
     </style>
 </head>
 <body>
