@@ -1,13 +1,10 @@
 <div class="civ">
     <style>
         .civ{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-        .civ-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px;overflow:hidden}
-        .civ-title{display:flex;align-items:center;gap:18px}
-        .civ-ico{width:64px;height:64px;border-radius:18px;background:var(--blue-soft);color:var(--navy);display:grid;place-items:center;flex:none}
-        .civ-ico svg{width:32px;height:32px}
-        .civ-title h1{margin:0;font-size:30px;font-weight:800;letter-spacing:-.02em;color:var(--navy);line-height:1.15}
-        .civ-title p{margin:4px 0 0;color:var(--muted);font-size:15px}
-        .civ-art{width:230px;height:110px;flex:none}
+        .civ-head{display:flex;align-items:center;gap:16px;margin-bottom:20px}
+                .civ-ico{width:52px;height:52px;border-radius:14px;background:var(--blue);color:#fff;display:grid;place-items:center;flex:none}.civ-ico svg{width:26px;height:26px}
+        .civ-head h1{margin:0;font-size:30px;font-weight:800;letter-spacing:-.02em;color:var(--navy);line-height:1.15}
+        .civ-head p{margin:3px 0 0;color:var(--muted);font-size:14px}
         .civ-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 18px 18px;box-shadow:0 8px 28px rgba(16,30,54,.05)}
         .civ-wrap{overflow-x:auto}
         .civ-t{width:100%;border-collapse:separate;border-spacing:0;min-width:820px}
@@ -27,25 +24,10 @@
         .civ-btn:hover{border-color:#b9c9e6;background:#f7faff}.civ-btn svg{width:18px;height:18px}
         .civ-foot .pager-btn{min-width:36px;height:36px;border-radius:10px;font-size:14px}.civ-foot .pager-btn.is-on{background:var(--blue);border-color:var(--blue);color:#fff}
         .civ-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:6px;color:var(--muted);font-size:14px;flex-wrap:wrap}
-        @media (max-width:760px){.civ-art{display:none}.civ-title h1{font-size:24px}}
+        @media (max-width:760px){.civ-head h1{font-size:24px}}
     </style>
 
-    <div class="civ-head">
-        <div class="civ-title">
-            <span class="civ-ico"><x-icon name="receipt" /></span>
-            <div><h1>Invoices</h1><p>Your invoices and what is still due.</p></div>
-        </div>
-        <svg class="civ-art" viewBox="0 0 230 110" fill="none" aria-hidden="true">
-            <path d="M14 96c-6-26 0-46 14-58 4 16 2 34-14 58Z" fill="#cfdcf8"/><path d="M36 100c-2-22 6-38 22-46 0 16-6 32-22 46Z" fill="#dbe6fb"/>
-            <path d="M216 96c6-26 0-46-14-58-4 16-2 34 14 58Z" fill="#cfdcf8"/><path d="M194 100c2-22-6-38-22-46 0 16 6 32 22 46Z" fill="#dbe6fb"/>
-            <rect x="52" y="20" width="118" height="70" rx="6" fill="#dfe8fb" transform="rotate(-6 111 55)"/>
-            <rect x="46" y="12" width="104" height="72" rx="6" fill="#fff" stroke="#c4d3f3" transform="rotate(-6 98 48)"/>
-            <text x="82" y="34" font-size="9" font-weight="800" fill="#3461d1" transform="rotate(-6 98 48)" font-family="Inter,Arial,sans-serif">INVOICE</text>
-            <g transform="rotate(-6 98 48)" stroke="#c4d3f3" stroke-width="3" stroke-linecap="round"><path d="M62 46h60M62 56h48M62 66h56"/></g>
-            <circle cx="150" cy="74" r="16" fill="#3461d1"/><path d="m142 74 6 6 11-12" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M60 94h124l8 8H52z" fill="#3461d1"/><rect x="66" y="82" width="112" height="12" rx="3" fill="#2a4fb0"/>
-        </svg>
-    </div>
+    <div class="civ-head"><span class="civ-ico"><x-icon name="receipt" /></span><div><h1>Invoices</h1><p>Your invoices and what is still due.</p></div></div>
 
     <section class="civ-card">
         <div class="civ-wrap"><table class="civ-t">
