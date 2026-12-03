@@ -18,10 +18,10 @@
         .cts-row{display:flex;align-items:stretch;gap:16px;flex-wrap:wrap}
         .cts-stats{display:flex;gap:16px;flex:1;flex-wrap:wrap;min-width:0}
         .cts-stat{flex:1;min-width:200px;display:flex;align-items:center;gap:16px;border:1px solid var(--line);border-radius:14px;padding:14px 18px;background:#fff}
-        .cts-stat.main{background:#eaf1ff;border-color:#c9daf8}
+        .cts-stat.hl{background:#eaf1ff;border-color:#c9daf8}
         .cts-si{width:50px;height:50px;border-radius:12px;background:#eef2f8;color:var(--blue);display:grid;place-items:center;flex:none}.cts-si svg{width:26px;height:26px}
-        .cts-stat.main .cts-si{background:#dbe8ff}
-        .cts-stat span{display:block;font-size:13.5px;color:var(--ink-2)}
+        .cts-stat.hl .cts-si{background:#dbe8ff}
+        .cts-stat div>span{display:block;font-size:13.5px;color:var(--ink-2)}
         .cts-stat b{display:block;font-size:25px;font-weight:800;color:var(--navy);margin-top:1px;line-height:1.2}
         .cts-act{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:8px;min-width:220px}
         .cts-approve{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:50px;padding:0 26px;border:0;border-radius:12px;background:var(--blue);color:#fff;font:inherit;font-weight:800;font-size:16px;cursor:pointer;box-shadow:0 6px 16px rgba(52,97,209,.28)}
@@ -64,7 +64,7 @@
                 <div class="cts-stats">
                     @if($summary['opening_minutes'])<div class="cts-stat"><span class="cts-si"><x-icon name="clock" /></span><div><span>Previous (carried in)</span><b>{{ $fmt($summary['opening_minutes']) }}</b></div></div>@endif
                     <div class="cts-stat"><span class="cts-si"><x-icon name="calendar" /></span><div><span>This month</span><b>{{ $fmt(($summary['month_billable_minutes'] ?? 0)) }}</b></div></div>
-                    <div class="cts-stat main"><span class="cts-si"><x-icon name="timer" /></span><div><span>{{ ($summary['cap_applied'] ?? 0) ? 'Invoiced (up to '.$fmt(($summary['cap_minutes'] ?? 0)).')' : 'Total billable' }}</span><b>{{ $fmt($summary['billable_minutes']) }}</b></div></div>
+                    <div class="cts-stat hl"><span class="cts-si"><x-icon name="timer" /></span><div><span>{{ ($summary['cap_applied'] ?? 0) ? 'Invoiced (up to '.$fmt(($summary['cap_minutes'] ?? 0)).')' : 'Total billable' }}</span><b>{{ $fmt($summary['billable_minutes']) }}</b></div></div>
                     @if(($summary['carry_minutes'] ?? 0))<div class="cts-stat"><span class="cts-si"><x-icon name="clock" /></span><div><span>Carried to next month</span><b>{{ $fmt(($summary['carry_minutes'] ?? 0)) }}</b></div></div>@endif
                     <div class="cts-stat"><span class="cts-si"><x-icon name="layers" /></span><div><span>Lines reviewed</span><b>{{ ($summary['approved_lines'] ?? 0) }} / {{ $summary['entries'] }}</b></div></div>
                 </div>

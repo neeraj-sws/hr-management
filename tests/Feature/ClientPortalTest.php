@@ -146,7 +146,7 @@ class ClientPortalTest extends TestCase
         $page = fn () => Livewire::actingAs($this->clientUser)->test(\App\Livewire\Client\Timesheet::class, ['project' => $this->project->id, 'month' => '2026-10']);
         $page()->assertSee(['Your Review', 'Not reviewed', '0 / 2'])->call('approveLine', $ok->id, true)->assertSee('1 / 2');
         $this->assertNotNull($ok->fresh()->client_approved_at);
-        $page()->assertSee('October, 2026')->assertSee('Approve this month')->assertSee('Total billable')->assertSee('cts-btn pri', false);
+        $page()->assertSee('October, 2026')->assertSee('Approve this month')->assertSee('Total billable')->assertSee('cts-stat hl', false)->assertDontSee('cts-stat main', false)->assertSee('cts-btn pri', false);
         Livewire::actingAs($this->admin)->test(\App\Livewire\Work\Timesheets::class, ['project' => $this->project->id, 'month' => '2026-10'])->assertSee('OK by client');
         // An objection takes the OK back; with an open objection the line cannot be marked OK.
         $page()->set('objecting', $ok->id)->set('reason', 'Too long for this task')->call('object');
