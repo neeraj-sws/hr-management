@@ -11,6 +11,12 @@ class Invoices extends Component
 {
     use WithPagination;
 
+    /** The app's compact pager (‹ 1 2 ›), not Laravel's unstyled default. */
+    public function paginationView(): string
+    {
+        return 'components.pager';
+    }
+
     public function render()
     {
         $user = auth()->user();

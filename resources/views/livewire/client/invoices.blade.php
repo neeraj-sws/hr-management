@@ -25,6 +25,7 @@
         .civ-pill.unpaid{background:var(--red-soft);color:var(--red)}
         .civ-btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--blue);font-weight:700;font-size:14px;padding:8px 16px;text-decoration:none;box-shadow:0 1px 2px rgba(16,30,54,.05)}
         .civ-btn:hover{border-color:#b9c9e6;background:#f7faff}.civ-btn svg{width:18px;height:18px}
+        .civ-foot .pager-btn{min-width:36px;height:36px;border-radius:10px;font-size:14px}.civ-foot .pager-btn.is-on{background:var(--blue);border-color:var(--blue);color:#fff}
         .civ-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:6px;color:var(--muted);font-size:14px;flex-wrap:wrap}
         @media (max-width:760px){.civ-art{display:none}.civ-title h1{font-size:24px}}
     </style>
