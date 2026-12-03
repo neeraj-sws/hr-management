@@ -155,6 +155,9 @@ class ClientPortalTest extends TestCase
         TimesheetEntry::whereKey($meeting->id)->update(['client_approved_at' => null, 'client_approved_by' => null]); // back to the state the next steps expect
         // The dashboard tells the client what is waiting
         Livewire::actingAs($this->clientUser)->test(\App\Livewire\Client\Dashboard::class)->assertSee('Needs your attention');
+        // Timesheet and Invoices share one page header (icon box + drawing)
+        $page()->assertSee('cph-art', false)->assertSee('cph-ico', false);
+        $this->get(route('client.invoices'))->assertSee('cph-art', false)->assertSee('cph-ico', false);
         $page()->assertSee('October, 2026')->assertSee('Approve this month')->assertSee('Total billable')->assertSee('cts-stat hl', false)->assertDontSee('cts-stat main', false)->assertSee('cts-btn pri', false);
         Livewire::actingAs($this->admin)->test(\App\Livewire\Work\Timesheets::class, ['project' => $this->project->id, 'month' => '2026-10'])->assertSee('OK by client');
         // An objection takes the OK back; with an open objection the line cannot be marked OK.

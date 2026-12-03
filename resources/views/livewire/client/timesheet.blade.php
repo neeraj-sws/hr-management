@@ -1,10 +1,6 @@
 <div class="cts">
     <style>
         .cts{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-        .cts-head{display:flex;align-items:center;gap:16px;margin-bottom:20px}
-        .cts-ico{width:52px;height:52px;border-radius:14px;background:var(--blue);color:#fff;display:grid;place-items:center;flex:none}.cts-ico svg{width:26px;height:26px}
-        .cts-head h1{margin:0;font-size:30px;font-weight:800;letter-spacing:-.02em;color:var(--navy);line-height:1.15}
-        .cts-head p{margin:3px 0 0;color:var(--muted);font-size:14px}
         .cts-card{background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 8px 28px rgba(16,30,54,.05)}
         .cts-bar{padding:18px 20px;margin-bottom:18px}
         .cts-pick{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid var(--line-2);margin-bottom:16px}
@@ -53,7 +49,7 @@
     @php($fmt = fn ($m) => \App\Support\Duration::fromMinutes((int) $m))
     @php($monthOptions = collect(range(-1, 23))->map(fn ($i) => today()->startOfMonth()->subMonths($i))->keyBy(fn ($d) => $d->format('Y-m')))
     @php($monthOptions = $monthOptions->has($month) ? $monthOptions : $monthOptions->put($month, \Illuminate\Support\Carbon::createFromFormat('Y-m', $month)->startOfMonth())->sortKeysDesc())
-    <div class="cts-head"><span class="cts-ico"><x-icon name="clock" /></span><div><h1>Timesheet</h1><p>Every line of work on your project. Something not right? Use “Object” on that line — the team answers here. When the month is right, approve it.</p></div></div>
+    <x-client-head icon="clock" title="Timesheet" subtitle="Every line of work on your project. Something not right? Use “Object” on that line — the team answers here. When the month is right, approve it." />
     <x-errors />
     <section class="cts-card cts-bar">
         <div class="cts-pick">
