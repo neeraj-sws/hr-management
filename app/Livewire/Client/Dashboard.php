@@ -78,7 +78,23 @@ class Dashboard extends Component
             'approved_prev' => (int) $projects->sum(fn ($r) => ($r['last']['approved_at'] ?? null) ? ($r['last']['billable_minutes'] ?? 0) : 0),
         ];
 
-        return view('livewire.client.dashboard', ['projects' => $projects, 'allProjects' => $all, 'month' => $month, 'stats' => $stats, 'activity' => $activity, 'summary' => $summary, 'periods' => self::PERIODS])
+        // What needs the client now: timesheet lines to review / months to approve, open objections, invoices due, overdue tasks.
+        $todo = [];
+        foreach ($projects as $row) {
+            foreach (['now' => $month, 'last' => $lastMonth] as $key => $m) {
+                $sm = $row[$key];
+                if (! $sm['entries'] || $sm['approved_at']) continue;
+                $left = $sm['entries'] - ($sm['approved_lines'] ?? 0);
+                $label = $row['project']->name.' · '.\Illuminate\Support\Carbon::createFromFormat('Y-m', $m)->format('F Y');
+                $todo[] = ['icon' => 'clock', 'tone' => 'amber', 'title' => $label, 'text' => ($sm['open_objections'] ? $sm['open_objections'].' open objection(s) waiting for the team' : ($left > 0 ? $left.' timesheet '.($left === 1 ? 'line' : 'lines').' to review' : 'Ready for your approval')), 'url' => route('client.timesheet', ['project' => $row['project']->id, 'month' => $m])];
+            }
+        }
+        $customerId = $user->client?->billing_customer_id;
+        $due = $customerId ? \App\Models\BillingInvoice::with(['items.tax', 'payments', 'creditNotes'])->where('customer_id', $customerId)->where('status', '!=', 'Draft')->get()->filter(fn ($i) => $i->due() > 0.009) : collect();
+        if ($due->isNotEmpty()) $todo[] = ['icon' => 'receipt', 'tone' => 'red', 'title' => $due->count().' '.($due->count() === 1 ? 'invoice' : 'invoices').' due', 'text' => '₹'.number_format($due->sum(fn ($i) => $i->due()), 2).' still to pay', 'url' => route('client.invoices')];
+        if ($stats['overdue']) $todo[] = ['icon' => 'alert', 'tone' => 'red', 'title' => $stats['overdue'].' overdue '.($stats['overdue'] === 1 ? 'task' : 'tasks'), 'text' => 'Past their due date', 'url' => route('client.tasks', ['due' => 'overdue', 'project' => $this->project ?: null])];
+
+        return view('livewire.client.dashboard', ['todo' => array_slice($todo, 0, 6)] + ['projects' => $projects, 'allProjects' => $all, 'month' => $month, 'stats' => $stats, 'activity' => $activity, 'summary' => $summary, 'periods' => self::PERIODS])
             ->layout('layouts.client')->title('Dashboard');
     }
 }

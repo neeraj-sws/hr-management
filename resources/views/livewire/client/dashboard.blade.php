@@ -18,6 +18,15 @@
         .cdb-stat strong{display:block;font-size:28px;font-weight:800;line-height:1.1}
         .cdb-stat span{font-size:13.5px;font-weight:600;color:var(--ink-2)}
         .cdb-stat small{display:block;font-size:11.5px;color:var(--muted)}
+        .cdb-todo{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin-bottom:16px}
+        .cdb-todo h2{margin:0 0 12px;font-size:17px;font-weight:800;color:var(--navy);display:flex;align-items:center;gap:8px}
+        .cdb-todo-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+        .cdb-ti{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:12px;padding:11px 14px;text-decoration:none;color:inherit;transition:border-color .15s,box-shadow .15s}
+        .cdb-ti:hover{border-color:#c0cde6;box-shadow:0 4px 14px rgba(16,30,54,.06)}
+        .cdb-ti .ti{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;flex:none}.cdb-ti .ti svg{width:20px;height:20px}
+        .cdb-ti strong{display:block;font-size:13.5px;font-weight:800;color:var(--ink);line-height:1.3}.cdb-ti small{display:block;font-size:12.5px;color:var(--muted);margin-top:1px}
+        .cdb-ti .go{margin-left:auto;color:var(--faint);flex:none}.cdb-ti .go svg{width:16px;height:16px}
+        .cdb-clear{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;color:var(--green)}.cdb-clear svg{width:20px;height:20px}
         .cdb-cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start;margin-bottom:22px}
         .cdb-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:16px}
         .cdb-cols .cdb-card:last-child{margin-bottom:0}
@@ -91,6 +100,23 @@
         <a class="cdb-stat" href="{{ route('client.tasks', ['due' => 'overdue', 'project' => $project ?: null]) }}"><span class="cdb-ico" style="background:var(--red-soft);color:var(--red)"><x-icon name="alert" /></span><div><strong @if($stats['overdue']) style="color:var(--red)" @endif>{{ $stats['overdue'] }}</strong><span>Overdue</span></div></a>
         <a class="cdb-stat" href="{{ route('client.tasks', ['status' => 'completed', 'project' => $project ?: null]) }}"><span class="cdb-ico" style="background:var(--green-soft);color:var(--green)"><x-icon name="check-circle" /></span><div><strong>{{ $stats['completed_recent'] }}</strong><span>Completed</span><small>{{ mb_strtolower($periods[$days]) }}</small></div></a>
     </div>
+
+    <section class="cdb-todo">
+        <h2><x-icon name="alert" class="icon-sm" />Needs your attention</h2>
+        @if(count($todo))
+            <div class="cdb-todo-list">
+                @foreach($todo as $t)
+                    <a class="cdb-ti" href="{{ $t['url'] }}">
+                        <span class="ti" style="background:var(--{{ $t['tone'] }}-soft);color:var(--{{ $t['tone'] }})"><x-icon :name="$t['icon']" /></span>
+                        <span><strong>{{ $t['title'] }}</strong><small>{{ $t['text'] }}</small></span>
+                        <span class="go"><x-icon name="arrow-right" /></span>
+                    </a>
+                @endforeach
+            </div>
+        @else
+            <div class="cdb-clear"><x-icon name="check-circle" />You are all caught up. Nothing is waiting for you.</div>
+        @endif
+    </section>
 
     <div class="cdb-cols">
         <div>

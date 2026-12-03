@@ -58,6 +58,7 @@ Route::middleware(['auth', 'account.active'])->group(function () {
         Route::get('/tasks', Livewire\Client\Tasks::class)->name('tasks');
         Route::get('/task-files/{attachment}', [\App\Http\Controllers\TaskFileController::class, 'client'])->name('task-file');
         Route::get('/timesheet', Livewire\Client\Timesheet::class)->name('timesheet');
+        Route::get('/timesheet/export', \App\Http\Controllers\ClientTimesheetExportController::class)->name('timesheet.export');
         Route::get('/invoices', Livewire\Client\Invoices::class)->name('invoices');
         Route::get('/invoices/{invoice}', [\App\Http\Controllers\BillingPrintController::class, 'clientInvoice'])->name('invoices.print');
     });

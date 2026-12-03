@@ -14,6 +14,8 @@
         .cts-sel>svg{position:absolute;left:14px;width:20px;height:20px;color:var(--blue);pointer-events:none}
         .cts-sel>svg.chev{left:auto;right:14px;width:18px;height:18px;color:var(--ink-2)}
         .cts-sel select{-webkit-appearance:none;appearance:none;width:100%;height:46px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:0 40px 0 44px;font:inherit;font-weight:600;font-size:14.5px;color:var(--ink);cursor:pointer}
+        .cts-dl{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--blue);font-weight:700;font-size:13.5px;text-decoration:none;white-space:nowrap}.cts-dl:hover{border-color:#b9c9e6;background:#f7faff}.cts-dl svg{width:17px;height:17px}
+        .cts-link{background:none;border:0;padding:0;font:inherit;font-size:13px;font-weight:700;color:var(--blue);cursor:pointer;text-decoration:underline}
         .cts-sep{width:1px;align-self:stretch;background:var(--line-2)}
         .cts-row{display:flex;align-items:stretch;gap:16px;flex-wrap:wrap}
         .cts-stats{display:flex;gap:16px;flex:1;flex-wrap:wrap;min-width:0}
@@ -58,6 +60,7 @@
             <label class="grow">Project <span class="cts-sel"><x-icon name="layers" /><select wire:model.live="project" aria-label="Project">@foreach($projects as $p)<option value="{{ $p->id }}">{{ $p->name }}</option>@endforeach</select><x-icon name="chevron-down" class="chev" /></span></label>
             <span class="cts-sep"></span>
             <label>Month <span class="cts-sel"><x-icon name="calendar" /><select wire:model.live="month" aria-label="Month">@foreach($monthOptions as $key => $d)<option value="{{ $key }}">{{ $d->format('F, Y') }}</option>@endforeach</select><x-icon name="chevron-down" class="chev" /></span></label>
+            @if($projectModel)<a class="cts-dl" href="{{ route('client.timesheet.export', ['project' => $projectModel->id, 'month' => $month]) }}"><x-icon name="download" />Download Excel</a>@endif
         </div>
         @if($summary)
             <div class="cts-row">
@@ -74,6 +77,8 @@
                     @if($summary['approved_at'])<span class="cts-note ok">Approved by {{ $summary['approved_by'] }} on {{ $summary['approved_at']->format('d M Y') }}@if(($summary['cap_minutes'] ?? 0) > 0) · {{ ($summary['approved_mode'] ?? 0) === 'all' ? 'all hours incl. extra work' : 'monthly cap' }}@endif</span>
                     @elseif($summary['entries'])<button class="cts-approve" wire:click="openApprove" @if(($summary['cap_minutes'] ?? 0) <= 0) wire:confirm="Approve this month's timesheet ({{ $fmt($summary['billable_minutes']) }} billable)?" @endif @disabled($summary['open_objections'])><x-icon name="check" />Approve this month</button>
                         @if($summary['open_objections'])<span class="small muted">You can approve once the open objections are answered.</span>@endif
+                        @php($pendingOk = $entries->whereNull('client_approved_at')->filter(fn ($e) => $e->objections->where('status', 'open')->isEmpty())->count())
+                        @if($pendingOk > 0)<button type="button" class="cts-link" wire:click="approveAllLines" wire:confirm="Mark all {{ $pendingOk }} lines without an objection as OK?">Mark all {{ $pendingOk }} lines OK</button>@endif
                     @endif
                 </div>
             </div>

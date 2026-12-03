@@ -146,6 +146,15 @@ class ClientPortalTest extends TestCase
         $page = fn () => Livewire::actingAs($this->clientUser)->test(\App\Livewire\Client\Timesheet::class, ['project' => $this->project->id, 'month' => '2026-10']);
         $page()->assertSee(['Your Review', 'Not reviewed', '0 / 2'])->call('approveLine', $ok->id, true)->assertSee('1 / 2');
         $this->assertNotNull($ok->fresh()->client_approved_at);
+        // Download (only the client's own project) and "mark all lines OK"
+        $this->actingAs($this->clientUser)->get(route('client.timesheet.export', ['project' => $this->project->id, 'month' => '2026-10']))->assertOk()->assertDownload();
+        $other = \App\Models\Project::create(['name' => 'Not theirs', 'status' => 'active']);
+        $this->get(route('client.timesheet.export', ['project' => $other->id, 'month' => '2026-10']))->assertNotFound();
+        $page()->assertSee('Download Excel')->assertSee('Mark all 1 lines OK')->call('approveAllLines')->assertSee('2 / 2')->assertDontSee('Mark all');
+        $this->assertNotNull($meeting->fresh()->client_approved_at);
+        TimesheetEntry::whereKey($meeting->id)->update(['client_approved_at' => null, 'client_approved_by' => null]); // back to the state the next steps expect
+        // The dashboard tells the client what is waiting
+        Livewire::actingAs($this->clientUser)->test(\App\Livewire\Client\Dashboard::class)->assertSee('Needs your attention');
         $page()->assertSee('October, 2026')->assertSee('Approve this month')->assertSee('Total billable')->assertSee('cts-stat hl', false)->assertDontSee('cts-stat main', false)->assertSee('cts-btn pri', false);
         Livewire::actingAs($this->admin)->test(\App\Livewire\Work\Timesheets::class, ['project' => $this->project->id, 'month' => '2026-10'])->assertSee('OK by client');
         // An objection takes the OK back; with an open objection the line cannot be marked OK.
