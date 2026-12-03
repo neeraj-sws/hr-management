@@ -80,7 +80,7 @@
         </div>
         <div class="cdb-tools">
             @if($allProjects->count() > 1)<select class="cdb-sel" wire:model.live="project" aria-label="Project"><option value="0">All projects</option>@foreach($allProjects as $p)<option value="{{ $p->id }}">{{ $p->name }}</option>@endforeach</select>@endif
-            <select class="cdb-sel" wire:model.live="days" aria-label="Period"><option value="7">Last 7 days</option><option value="14">Last 14 days</option><option value="30">Last 30 days</option></select>
+            <select class="cdb-sel" wire:model.live="days" aria-label="Period">@foreach($periods as $d => $label)<option value="{{ $d }}">{{ $label }}</option>@endforeach</select>
             <div class="cdb-today"><x-icon name="calendar" /><div><small>Today</small><strong>{{ today()->format('d M Y, D') }}</strong></div></div>
         </div>
     </div>
@@ -89,7 +89,7 @@
         <a class="cdb-stat" href="{{ route('client.tasks', ['status' => 'open', 'project' => $project ?: null]) }}"><span class="cdb-ico" style="background:var(--blue-soft);color:var(--blue)"><x-icon name="clipboard" /></span><div><strong>{{ $stats['open'] }}</strong><span>Open</span></div></a>
         <a class="cdb-stat" href="{{ route('client.tasks', ['status' => 'in_progress', 'project' => $project ?: null]) }}"><span class="cdb-ico" style="background:var(--amber-soft);color:var(--amber)"><x-icon name="timer" /></span><div><strong>{{ $stats['in_progress'] }}</strong><span>In progress</span></div></a>
         <a class="cdb-stat" href="{{ route('client.tasks', ['due' => 'overdue', 'project' => $project ?: null]) }}"><span class="cdb-ico" style="background:var(--red-soft);color:var(--red)"><x-icon name="alert" /></span><div><strong @if($stats['overdue']) style="color:var(--red)" @endif>{{ $stats['overdue'] }}</strong><span>Overdue</span></div></a>
-        <a class="cdb-stat" href="{{ route('client.tasks', ['status' => 'completed', 'project' => $project ?: null]) }}"><span class="cdb-ico" style="background:var(--green-soft);color:var(--green)"><x-icon name="check-circle" /></span><div><strong>{{ $stats['completed_recent'] }}</strong><span>Completed</span><small>last {{ $days }} days</small></div></a>
+        <a class="cdb-stat" href="{{ route('client.tasks', ['status' => 'completed', 'project' => $project ?: null]) }}"><span class="cdb-ico" style="background:var(--green-soft);color:var(--green)"><x-icon name="check-circle" /></span><div><strong>{{ $stats['completed_recent'] }}</strong><span>Completed</span><small>{{ mb_strtolower($periods[$days]) }}</small></div></a>
     </div>
 
     <div class="cdb-cols">
@@ -146,7 +146,7 @@
                     <time>{{ $a['at']?->format('d M, h:i A') }}</time>
                 </div>
             @empty
-                <p class="small muted" style="margin:0">Nothing new in the last {{ $days }} days.</p>
+                <p class="small muted" style="margin:0">Nothing new for "{{ mb_strtolower($periods[$days]) }}".</p>
             @endforelse
         </section>
     </div>
